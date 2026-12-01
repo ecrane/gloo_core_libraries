@@ -1,3 +1,7 @@
+1.8 - 2026.12.01
+ - Updates to support gloo 7.4 and the ruby 4 update.
+
+
 1.7 - 2026.11.04
  - Starting a gloo-web server from a plain script run is now an error.
 
