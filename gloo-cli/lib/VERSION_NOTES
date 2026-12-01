@@ -1,3 +1,7 @@
+2.3 - 2026.12.01
+ - Updates to support gloo 7.4 and the ruby 4 update.
+
+
 2.2 - 2026.11.16
  - Small change to gloo-cli in support of gloo 7.3 changes
 
