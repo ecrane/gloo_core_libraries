@@ -108,4 +108,53 @@ class RenderMessageTest < BaseEngineTest
       @engine.heap.error.value
   end
 
+  #
+  # Load an app whose page uses a layout and holds an element with
+  # attributes and a form, and a partial with element children: the
+  # renderers that build a string piece by piece.
+  #
+  def load_building_app
+    load_gloo <<~GLOO
+      app [can] :
+        frame [partial] :
+          content [can] :
+            header [e] : top
+        full [page] :
+          layout [alias] : app.frame
+          body [can] :
+            p [e] :
+              attributes [can] :
+                id [string] : first
+              content [string] : hi
+            f [form] :
+              name [string] : f
+              method [string] : post
+              action [string] : /save
+              content [can] :
+                name [field] :
+                  type [string] : text
+        parts [partial] :
+          content [can] :
+            b [e] : bold
+        svr [svr] :
+          config [can] :
+          pages [can] :
+    GLOO
+    return run_web_app( @engine.heap.root.find_child( 'app' ).find_child( 'svr' ) )
+  end
+
+  #
+  # Rendering a page with a layout, attributes and a form, and a partial
+  # with children, gives no deprecation warnings (on Ruby 4, adding to
+  # a string literal warns that it will be frozen).
+  #
+  def test_rendering_builds_strings_without_warnings
+    load_building_app
+    assert_no_deprecation_warnings do
+      run_cmd 'tell app.full to render'
+      run_cmd 'tell app.parts to render'
+    end
+    refute @engine.error?
+  end
+
 end

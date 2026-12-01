@@ -43,6 +43,8 @@ Gem::Specification.new do |spec|
   # Development Dependencies
   #
   spec.add_development_dependency 'bundler'
-  spec.add_development_dependency 'minitest', '~> 5.1', '>= 5.14.2'
+  spec.add_development_dependency 'minitest', '>= 5.14.2'
+  # stub and Mock: not part of minitest since 6.0
+  spec.add_development_dependency 'minitest-mock'
   spec.add_development_dependency 'rake', '~> 13.0', '>= 13.0.1'
 end

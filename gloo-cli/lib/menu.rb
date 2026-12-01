@@ -156,7 +156,7 @@ class Menu < Gloo::Core::Obj
     if @@menu_stack.count < 2
       puts '...'
     else
-      msg = ''
+      msg = +''  # +'' : a string that can be added to
       @@menu_stack[0..-2].each do |menu|
         msg << ' | ' unless msg.blank?
         msg << menu.title

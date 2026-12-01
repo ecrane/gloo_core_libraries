@@ -109,7 +109,7 @@ module WebSvr
     # Add content to the payload.
     # 
     def add content
-      @data = '' if @data.nil?
+      @data = +'' if @data.nil?  # +'' : a string that can be added to
       @data << content
     end
 

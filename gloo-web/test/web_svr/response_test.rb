@@ -24,6 +24,16 @@ class ResponseTest < BaseEngineTest
     assert_equal 'one two three', o.data
   end
 
+  #
+  # Adding content builds the payload without deprecation warnings (on
+  # Ruby 4, adding to a string literal warns that it will be frozen).
+  #
+  def test_adding_content_without_warnings
+    o = WebSvr::Response.new
+    assert_no_deprecation_warnings { o.add 'one '; o.add 'two' }
+    assert_equal 'one two', o.data
+  end
+
   def test_the_header_hash
     o = WebSvr::Response.new
 

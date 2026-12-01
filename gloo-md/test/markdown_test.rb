@@ -75,4 +75,16 @@ class MarkdownTest < BaseEngineTest
     assert_equal false, @engine.heap.it.value
   end
 
+  #
+  # update_asset_path builds its output without deprecation warnings
+  # (on Ruby 4, adding to a string literal warns).
+  #
+  def test_update_asset_path_builds_a_string_without_warnings
+    create_md "![pic](../../asset/a.png)\ntext\n"
+    assert_no_deprecation_warnings do
+      @engine.parser.parse_immediate( 'tell m to update_asset_path' ).run
+    end
+    assert_includes @engine.heap.root.find_child( 'm' ).value, '](/asset/a.png)'
+  end
+
 end

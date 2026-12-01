@@ -234,7 +234,7 @@ module Objs
     # This is a recursive function (through one of the other render functions).
     # 
     def render_content 
-      fields = ""
+      fields = +''  # +'' : a string that can be added to
       field_can = form_content
       return "" if field_can.nil?
 

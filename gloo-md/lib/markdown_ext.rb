@@ -33,8 +33,8 @@ class MarkdownExt
   def self.render_extensions( data, engine = nil )
     return '' if data.nil?
 
-    out_data = ""
-    one_ext = ""
+    out_data = +''  # +'' : a string that can be added to
+    one_ext = +''  # +'' : a string that can be added to
     in_ext = false
     data.lines.each_with_index do |line, index|
       # A line starting [![ is a Markdown image link (eg. a badge), not a block.

@@ -137,4 +137,13 @@ class MarkdownExtTest < BaseEngineTest
     assert_equal 0, @engine.log.warning_count
   end
 
+  #
+  # Building the output adds to strings; on Ruby 4 adding to a string
+  # literal warns that it will be frozen.
+  #
+  def test_render_extensions_builds_a_string_without_warnings
+    data = "[!NOTE] A Title\nSome note content.\n\nAfter text.\n"
+    assert_no_deprecation_warnings { MarkdownExt.render_extensions( data ) }
+  end
+
 end

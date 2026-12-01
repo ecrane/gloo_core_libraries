@@ -163,7 +163,7 @@ module Objs
     def render( render_ƒ = :render_html )
       run_on_render
 
-      part_content = ''
+      part_content = +''  # +'' : a string that can be added to
       data = content
       if data.children.empty?
         part_content = data.value
@@ -186,7 +186,7 @@ module Objs
     def render_layout( head, body )
       run_on_render
 
-      part_content = ''
+      part_content = +''  # +'' : a string that can be added to
       content.children.each do |e|
         e = Gloo::Objs::Alias.resolve_alias( @engine, e )
 

@@ -1,4 +1,5 @@
 require 'test_helper'
+require 'minitest/mock'
 
 #
 # Minimal stand-ins for the mysql2 gem's Client/PreparedStatement/

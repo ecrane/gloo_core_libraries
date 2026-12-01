@@ -1,4 +1,5 @@
 require 'test_helper'
+require 'minitest/mock'
 
 #
 # A minimal stand-in for a pg gem connection. Pg#pg_conn hardcodes

@@ -97,7 +97,7 @@ class Md < Gloo::Core::Obj
   # 
   def msg_update_asset_path
     data = self.value
-    out_data = ""
+    out_data = +''  # +'' : a string that can be added to
     
     data.lines.each do |line|
       if line.include?( '![' ) && line.include?( '](') && line.include?( '/asset/')

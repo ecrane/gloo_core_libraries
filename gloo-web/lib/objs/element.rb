@@ -79,7 +79,7 @@ module Objs
       attr_h = attributes_hash
       return nil unless attr_h && attr_h.size > 0
 
-      attr_str = ''
+      attr_str = +''  # +'' : a string that can be added to
       attr_h.each do |k,v|
         unless v.blank?
           attr_str << " #{k}=\"#{v}\"" 
@@ -216,7 +216,7 @@ module Objs
     # a container of items, or something else.
     # 
     def self.render_obj obj, render_ƒ, engine
-      rendered_obj_content = ''
+      rendered_obj_content = +''  # +'' : a string that can be added to
       return nil unless obj
 
       if obj.children.size > 0

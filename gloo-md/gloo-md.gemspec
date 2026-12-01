@@ -15,6 +15,7 @@ Gem::Specification.new do |spec|
   spec.description   = %q{Adds Markdown support to Gloo.}
   spec.homepage      = "https://github.com/ecrane/gloo"
   spec.license       = 'MIT'
+  spec.required_ruby_version = '>= 4.0'
 
   spec.metadata["gloo.type"] = "core-library"
   spec.metadata["documentation_uri"] = "https://github.com/ecrane/gloo"
@@ -43,6 +44,6 @@ Gem::Specification.new do |spec|
   # Development Dependencies
   #
   spec.add_development_dependency 'bundler'
-  spec.add_development_dependency 'minitest', '~> 5.1', '>= 5.14.2'
+  spec.add_development_dependency 'minitest', '>= 5.14.2'
   spec.add_development_dependency 'rake', '~> 13.0', '>= 13.0.1'
 end

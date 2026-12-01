@@ -84,6 +84,27 @@ class MenuTest < BaseEngineTest
     assert_equal 'hi', @engine.heap.root.find_child( 'm' ).find_child( 'said' ).value
   end
 
+  #
+  # The bread-crumbs are built without deprecation warnings (on Ruby 4,
+  # adding to a string literal warns). The menu stack is shared by all
+  # menus, so it's put back afterwards.
+  #
+  def test_show_menu_stack_builds_a_string_without_warnings
+    saved = Menu.class_variable_get( :@@menu_stack ).dup
+    %w[main sub].each do |name|
+      @engine.parser.parse_immediate( "create #{name} as menu" ).run
+      @engine.parser.parse_immediate( "create #{name}.title as string : #{name}" ).run
+    end
+    main, sub = @engine.heap.root.children
+    Menu.class_variable_set( :@@menu_stack, [ main, sub ] )
+    # The helper hides what's printed; check it separately.
+    assert_no_deprecation_warnings { main.show_menu_stack }
+    out, _ = capture_io { main.show_menu_stack }
+    assert_includes out, 'main | ...'
+  ensure
+    Menu.class_variable_set( :@@menu_stack, saved )
+  end
+
   private
 
   #
