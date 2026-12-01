@@ -1,3 +1,7 @@
+1.6 - 2026.12.01
+ - Updates to support gloo 7.4 and the ruby 4 update
+
+
 1.5 - 2026.10.03
  - Updates error handling and result in it.
  - Fixes several bugs.
