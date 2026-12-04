@@ -314,10 +314,11 @@ class ShellRunner
   #
   # Read a line at the shell's prompt: nil at the end of input, or
   # :interrupted if Ctrl-C dropped the line (with the hint, if nothing
-  # had been typed).
+  # had been typed). It reads through the interpreter's prompt, so
+  # timers go off while it waits, with their output above it.
   #
   def read_line
-    return Readline.readline( prompt, true )
+    return @engine.platform.prompt.read_line( prompt )
   rescue Interrupt
     @engine.interrupted_at_prompt( line_typed, quit_hint )
     return :interrupted
@@ -327,7 +328,7 @@ class ShellRunner
   # What had been typed when Ctrl-C was pressed.
   #
   def line_typed
-    return Readline.respond_to?( :line_buffer ) ? Readline.line_buffer.to_s : ''
+    return @engine.platform.prompt.line_typed
   end
 
   #

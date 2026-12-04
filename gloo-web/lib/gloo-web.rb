@@ -33,6 +33,14 @@ require 'web_svr/web_method'
 # 
 class WebInit < Gloo::Plugin::Base
 
+    #
+    # A presenter: an app uses only one of web, cli and desktop, so
+    # gloo (7.5) won't load this one while another is loaded.
+    #
+    def self.presenter?
+      return true
+    end
+
     # 
     # Register verbs and objects.
     # 

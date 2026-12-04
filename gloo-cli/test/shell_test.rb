@@ -147,6 +147,57 @@ class ShellTest < BaseEngineTest
     assert_equal [ true ], started
   end
 
+  def test_a_started_shell_is_the_running_app
+    sh = create_shell
+    running = nil
+    runner = Object.new
+    engine = @engine
+    runner.define_singleton_method( :start ) { running = engine.running_app.obj }
+    sh.define_singleton_method( :get_runner ) { runner }
+
+    @engine.parser.run 'tell sh to start'
+    assert_same sh, running
+  end
+
+  def test_when_the_shell_ends_the_interpreter_is_the_running_app_again
+    sh = create_shell
+    runner = Object.new
+    runner.define_singleton_method( :start ) {}
+    runner.define_singleton_method( :stop ) {}
+    sh.define_singleton_method( :get_runner ) { runner }
+
+    @engine.parser.run 'tell sh to start'
+    refute @engine.app_running?
+    assert_equal 'interpreter', @engine.running_app.kind
+  end
+
+  def test_a_shell_is_a_cli_app
+    sh = create_shell
+    assert_kind_of Gloo::Core::AppObj, sh
+    assert_equal 'cli', sh.app_kind
+  end
+
+  def test_code_and_name
+    sh = create_shell
+    @engine.factory.create_string 'code', 'svt', sh
+    @engine.factory.create_string 'name', 'Service Tool', sh
+    assert_equal 'svt', sh.app_code
+    assert_equal 'Service Tool', sh.app_name
+  end
+
+  def test_stop_ends_the_running_app
+    sh = create_shell
+    stopped = []
+    runner = Object.new
+    runner.define_singleton_method( :stop ) { stopped << true }
+    sh.instance_variable_set( :@runner, runner )
+    @engine.start_running_app( sh.tap { |o| o.define_singleton_method( :start ) {} } )
+
+    @engine.parser.run 'tell sh to stop'
+    refute @engine.app_running?
+    assert_equal [ true ], stopped
+  end
+
   private
 
   #

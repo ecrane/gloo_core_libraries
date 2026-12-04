@@ -40,10 +40,11 @@ Gem::Specification.new do |spec|
 
   #
   # Uses gloo 7.0's error handling (syntax_err, NotFound, warn,
-  # handle_exception), and 7.3's Ctrl-C handling (run_interruptible,
-  # interrupted_at_prompt, Prompt#line_typed)
+  # handle_exception), 7.3's Ctrl-C handling (run_interruptible,
+  # interrupted_at_prompt, Prompt#line_typed), and 7.5's running app
+  # (Gloo::Core::AppObj, Prompt#read_line for timers at the prompt)
   #
-  spec.add_dependency 'gloo', '>= 7.3'
+  spec.add_dependency 'gloo', '>= 7.5'
 
   # Used by the shell runner; Ruby 4 no longer loads it by default
   # under Bundler.

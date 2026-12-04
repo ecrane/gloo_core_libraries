@@ -6,6 +6,9 @@
 
 class Shell < Gloo::Core::Obj
 
+  # A shell is an app: started, it's the running app (code, name).
+  include Gloo::Core::AppObj
+
   KEYWORD = 'shell'.freeze
   KEYWORD_SHORT = 'shell'.freeze
   PROMPT = 'prompt'.freeze
@@ -18,6 +21,7 @@ class Shell < Gloo::Core::Obj
   WITH_COMMAND = 'with_command'.freeze
   NOT_IN_SCRIPT_MODE_ERR = "Could not start the shell: an app runs in App mode. Run it with 'gloo --app %s'.".freeze
   UNKNOWN_APP_FOLDER = '<folder>'.freeze
+  APP_KIND = 'cli'.freeze
 
   #
   # The name of the object type.
@@ -31,6 +35,13 @@ class Shell < Gloo::Core::Obj
   #
   def self.short_typename
     return KEYWORD_SHORT
+  end
+
+  #
+  # The kind of app a shell is.
+  #
+  def app_kind
+    return APP_KIND
   end
 
   #
@@ -119,19 +130,36 @@ class Shell < Gloo::Core::Obj
   end
 
   #
-  # Start the shell.
+  # Start the shell: it becomes the running app (which calls start).
   # If the app was invoked with extra command-line arguments, execute
   # that one command and return. Otherwise, enter the interactive REPL.
   #
   def msg_start
     return script_mode_err if @engine.mode == Gloo::App::Mode::SCRIPT
 
-    runner = get_runner
+    get_runner
 
     # add_test_commands
     add_quit_command
 
-    runner.start
+    start_as_running_app
+  end
+
+  #
+  # Called by the running app: run the shell until it ends. Then the
+  # interpreter is the running app again.
+  #
+  def start
+    get_runner.start
+  ensure
+    end_as_running_app
+  end
+
+  #
+  # Called by the running app when it stops: end the shell's loop.
+  #
+  def stop
+    @runner&.stop
   end
 
   #
@@ -154,10 +182,12 @@ class Shell < Gloo::Core::Obj
   end
 
   #
-  # Stop the shell.
+  # Stop the shell. If it's the running app, the interpreter is again.
   #
   def msg_stop
-    @runner.stop if @runner
+    return end_as_running_app if running_app?
+
+    stop
   end
 
   #
@@ -256,6 +286,8 @@ class Shell < Gloo::Core::Obj
         'by adding command objects (see the command object type) that ' \
         'register themselves with this shell.',
       :children => [
+        'code (string) — Optional. The app\'s code, for its log files and settings. Blank means the name of the app\'s folder (gloo --app {folder}).',
+        'name (string) — Optional. The app\'s name, for display. Blank means the code.',
         "prompt (string) — Default: '> '. The prompt shown at each turn of the REPL.",
         'default_action (script) — Run when the user presses RETURN with no input.',
         'include_quit (boolean) — Optional. If true, a built-in quit command is added automatically.',
@@ -284,7 +316,10 @@ class Shell < Gloo::Core::Obj
         'Gloo::Shell::Runner) to power the interactive help shell. ' \
         'Ctrl-C during a command stops it and comes back to the ' \
         'shell\'s prompt; at an empty prompt it says how to leave ' \
-        '(with include_quit). See doc application, Stopping with Ctrl-C.'
+        '(with include_quit). See doc application, Stopping with Ctrl-C. ' \
+        'Started, a shell is the running app (gloo 7.5): timers go off ' \
+        'while it waits at its prompt, with their output above it and ' \
+        'what was typed kept.'
     }
   end
 
