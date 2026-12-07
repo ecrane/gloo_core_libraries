@@ -1,0 +1,112 @@
+#
+# desktop object type tests
+# In Test mode the desktop uses the fake backend: no screen, and start
+# returns with the desktop still running.
+#
+load lib desktop
+
+tests [can] :
+  desktop [can] :
+
+    typename [test] :
+      description [string] : desktop typename is registered
+      on_test [script] :
+        exists? object desktop
+        assert "expected desktop typename to be registered"
+
+    default_children [test] :
+      description [string] : create adds code, name and on_start
+      on_test [script] :
+        create tests.desktop.o as desktop
+        exists? instance tests.desktop.o.code
+        assert "expected a code child"
+        exists? instance tests.desktop.o.name
+        assert "expected a name child"
+        exists? instance tests.desktop.o.on_start
+        assert "expected an on_start child"
+
+    messages [test] :
+      description [string] : desktop responds to its messages
+      d [desktop] :
+      on_test [script] :
+        check ^.d for responds_to? ('start')
+        assert "expected desktop to respond to start"
+        check ^.d for responds_to? ('stop')
+        assert "expected desktop to respond to stop"
+        check ^.d for responds_to? ('running?')
+        assert "expected desktop to respond to running?"
+
+    not_running [test] :
+      description [string] : a desktop that has not started is not running
+      d [desktop] :
+      on_test [script] :
+        check ^.d for running?
+        refute "expected the desktop not to be running"
+
+    start_runs_on_start [test] :
+      description [string] : start runs on_start
+      started [bool] : false
+      d [desktop] :
+        on_start [script] :
+          put true into ^^.started
+      on_test [script] :
+        tell ^.d to start
+        eval ^.started
+        assert "expected on_start to have run"
+        tell ^.d to stop
+
+    running_after_start [test] :
+      description [string] : the desktop is running after start
+      d [desktop] :
+      on_test [script] :
+        tell ^.d to start
+        check ^.d for running?
+        assert "expected the desktop to be running"
+        tell ^.d to stop
+
+    stop_ends_it [test] :
+      description [string] : the desktop is not running after stop
+      d [desktop] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d to stop
+        check ^.d for running?
+        refute "expected the desktop not to be running after stop"
+
+    stop_twice [test] :
+      description [string] : stopping twice is harmless
+      d [desktop] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d to stop
+        tell ^.d to stop
+        check ^.d for running?
+        refute "expected the desktop not to be running"
+
+    start_twice [test] :
+      description [string] : starting a running desktop is an error
+      expect_errors [bool] : true
+      starts [int] : 0
+      d [desktop] :
+        on_start [script] :
+          put ^^.starts + 1 into ^^.starts
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d to start
+        eval ^.starts = 1
+        assert "expected on_start to run only once"
+        tell ^.d to stop
+
+    start_again [test] :
+      description [string] : the fake desktop can start again after it stops
+      starts [int] : 0
+      d [desktop] :
+        on_start [script] :
+          put ^^.starts + 1 into ^^.starts
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d to stop
+        tell ^.d to start
+        eval ^.starts = 2
+        assert "expected on_start to run twice"
+        tell ^.d to stop
