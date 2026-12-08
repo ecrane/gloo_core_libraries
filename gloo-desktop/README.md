@@ -47,9 +47,25 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 
 - `desktop` — the desktop app: started, it's the running app and runs the desktop loop
 - `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`
-- `panel` — a panel of controls, laid out top to bottom; a window's controls are in its `content` panel
-- `label` — text in a window
-- `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script
+- `panel` — a panel of controls, laid out vertically or horizontally, with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
+- `label` — text in a window, optionally wrapped
+- `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`
+- `image` (shortcut `img`) — a picture from a file, fitted to a box (`contain`, `cover` or `stretch`); can run `on_click`
+
+Any control can `stretch` to take its panel's leftover space. Labels and buttons take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
+
+```gloo
+styles [can] :
+  title [can] :
+    size [int] : 16
+    weight [string] : bold
+
+name [label] :
+  text [string] : Scriptorium
+  style [alias] : styles.title
+```
+
+While a window is open, its controls follow their own settings: `put` a new `text` into a label, or a new `path` into an image, and the window shows it at once.
 
 ## Requirements
 

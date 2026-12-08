@@ -31,11 +31,16 @@
 #                    yet.
 #
 # A window view answers:
-#   add_panel( parent, layout: ), add_label( parent, text: ),
-#   add_button( parent, label: ) { on click }
+#   add_panel( parent, settings ), add_label( parent, settings ),
+#   add_button( parent, settings ) { on click },
+#   add_image( parent, settings ) { on click }
 #                    Add a control to the parent (a panel's view, or
-#                    nil for the window itself); each gives the
-#                    control's view. A button's view answers click.
+#                    nil for the window itself), with its settings (a
+#                    hash: see each control's view_settings); each
+#                    gives the control's view. A control's view answers
+#                    update( settings ) (its settings changed while the
+#                    window is open); a button's and an image's, click.
+#   update( title: ) The window's title changed.
 #   show             Show it. The owner hears view_shown once it's on
 #                    screen.
 #   to_front         Bring it to the front.

@@ -1,0 +1,131 @@
+#
+# panel, image and text style tests
+# In Test mode the desktop uses the fake backend: no screen, and every
+# event happens at once.
+#
+load lib desktop
+
+tests [can] :
+  controls [can] :
+
+    image_type [test] :
+      description [string] : the image type is registered, with its settings
+      on_test [script] :
+        exists? object image
+        assert "expected image to be registered"
+        create tests.controls.image_type.i as image
+        eval tests.controls.image_type.i.fit = 'contain'
+        assert "expected fit to default to contain"
+
+    hide_and_show [test] :
+      description [string] : hide and show set a panel's visible, open or not
+      p [panel] :
+      on_test [script] :
+        tell ^.p to hide
+        eval ^.p.visible = false
+        assert "expected hide to set visible to false"
+        tell ^.p to show
+        eval ^.p.visible = true
+        assert "expected show to set visible to true"
+
+    click_image [test] :
+      description [string] : clicking an image runs on_click
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            pic [image] :
+              on_click [script] :
+                put tests.controls.click_image.clicks + 1 into tests.controls.click_image.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.pic to click
+        eval ^.clicks = 1
+        assert "expected on_click to run once"
+        tell ^.d to stop
+
+    click_image_closed [test] :
+      description [string] : clicking an image whose window is closed is an error
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            pic [image] :
+              on_click [script] :
+                put tests.controls.click_image_closed.clicks + 1 into tests.controls.click_image_closed.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w.content.elements.pic to click
+        eval ^.clicks = 0
+        assert "expected on_click not to run"
+        tell ^.d to stop
+
+    disable_button [test] :
+      description [string] : a disabled button can't be clicked; enabled again, it can
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            ok [button] :
+              on_click [script] :
+                put tests.controls.disable_button.clicks + 1 into tests.controls.disable_button.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.ok to disable
+        tell ^.w.content.elements.ok to click
+        eval ^.clicks = 0
+        assert "expected a disabled button not to click"
+        tell ^.w.content.elements.ok to enable
+        tell ^.w.content.elements.ok to click
+        eval ^.clicks = 1
+        assert "expected an enabled button to click"
+        tell ^.d to stop
+
+    disabled_panel [test] :
+      description [string] : a button in a disabled panel can't be clicked
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            row [panel] :
+              enabled [bool] : false
+              elements [can] :
+                ok [button] :
+                  on_click [script] :
+                    put tests.controls.disabled_panel.clicks + 1 into tests.controls.disabled_panel.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.row.elements.ok to click
+        eval ^.clicks = 0
+        assert "expected the button not to click"
+        tell ^.d to stop
+
+    change_while_open [test] :
+      description [string] : putting into a control's settings while open works as usual
+      d [desktop] :
+      w [window] :
+        title [string] : Old title
+        content [panel] :
+          elements [can] :
+            l [label] :
+              text [string] : before
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        put 'after' into ^.w.content.elements.l.text
+        eval ^.w.content.elements.l.text = 'after'
+        assert "expected the label's text to change"
+        put 'New title' into ^.w.title
+        eval ^.w.title = 'New title'
+        assert "expected the title to change"
+        tell ^.d to stop

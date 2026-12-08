@@ -2,23 +2,53 @@
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
 # A panel: [panel]. Holds controls (its elements) and lays them out.
-# A window's controls are in its content panel; panels can nest.
+# A window's controls are in its content panel; panels nest, as deep
+# as needed (Design Q8).
 #
-# Basic for now: vertical layout only. The rest (other layouts,
-# spacing, padding, alignment, a frame, stretch, hide and show, enable
-# and disable) comes with the next slice.
+# Settings on the panel, displayed things in its elements:
+#   layout   vertical (top to bottom) or horizontal (left to right)
+#   spacing  pixels between elements
+#   padding  pixels around them, inside the panel
+#   align    left, center or right: where elements sit across the panel
+#   valign   top, center or bottom: and up and down
+#   frame    a border, with an optional title
+#   visible  shown or hidden (tell … to hide / show)
+#   enabled  enabled or disabled, with everything in it
+#            (tell … to enable / disable)
+#   stretch  this panel takes the leftover space in its own panel
 #
 
 class DesktopPanel < Gloo::Core::Obj
+
+  include DesktopControl
 
   KEYWORD = 'panel'.freeze
   KEYWORD_SHORT = 'panel'.freeze
   LAYOUT = 'layout'.freeze
   ELEMENTS = 'elements'.freeze
-  VERTICAL = 'vertical'.freeze
-  LAYOUTS = [ VERTICAL ].freeze
+  SPACING = 'spacing'.freeze
+  PADDING = 'padding'.freeze
+  ALIGN = 'align'.freeze
+  VALIGN = 'valign'.freeze
+  FRAME = 'frame'.freeze
+  TITLE = 'title'.freeze
 
-  NOT_A_LAYOUT_WARN = "%s: '%s' is not a layout; using vertical.".freeze
+  VERTICAL = 'vertical'.freeze
+  HORIZONTAL = 'horizontal'.freeze
+  LAYOUTS = [ VERTICAL, HORIZONTAL ].freeze
+  ALIGNS = %w[left center right].freeze
+  VALIGNS = %w[top center bottom].freeze
+
+  DEFAULT_SPACING = 8
+  # A window's content panel has room around it; a panel inside it
+  # doesn't, so nested panels line up.
+  DEFAULT_CONTENT_PADDING = 12
+  DEFAULT_PADDING = 0
+
+  # The settings followed while the window is open. The rest set up the
+  # layout, so they're read when the window opens.
+  FOLLOWED = [ VISIBLE, ENABLED ].freeze
+
   NOT_A_CONTROL_WARN = '%s is not a control, so it is not shown.'.freeze
 
   #
@@ -33,6 +63,20 @@ class DesktopPanel < Gloo::Core::Obj
   #
   def self.short_typename
     return KEYWORD_SHORT
+  end
+
+  #
+  # Is the panel shown? Yes, unless visible is false.
+  #
+  def visible?
+    return find_child_value( VISIBLE ) != false
+  end
+
+  #
+  # Is this a window's content panel?
+  #
+  def content?
+    return parent.is_a?( DesktopWindow )
   end
 
 
@@ -59,29 +103,73 @@ class DesktopPanel < Gloo::Core::Obj
 
 
   # ---------------------------------------------------------------------
+  #    Messages
+  # ---------------------------------------------------------------------
+
+  #
+  # Get a list of message names that this object receives.
+  #
+  def self.messages
+    return super + %w[hide show enable disable]
+  end
+
+  #
+  # Hide the panel and everything in it.
+  #
+  def msg_hide
+    put_setting VISIBLE, false
+  end
+
+  #
+  # Show the panel again.
+  #
+  def msg_show
+    put_setting VISIBLE, true
+  end
+
+  #
+  # Enable the panel and everything in it.
+  #
+  def msg_enable
+    put_setting ENABLED, true
+  end
+
+  #
+  # Disable the panel and everything in it.
+  #
+  def msg_disable
+    put_setting ENABLED, false
+  end
+
+
+  # ---------------------------------------------------------------------
   #    The view
   # ---------------------------------------------------------------------
 
   #
-  # The layout: the layout child, or vertical. One that isn't known is
-  # warned about and vertical is used.
+  # The panel's settings, as the backend wants them.
   #
-  def layout_value
-    layout = find_child_value( LAYOUT ).to_s.strip
-    return VERTICAL if layout.empty?
-    return layout if LAYOUTS.include?( layout )
-
-    @engine.warn format( NOT_A_LAYOUT_WARN, pn, layout )
-    return VERTICAL
+  def view_settings
+    return {
+      layout: choice_setting( LAYOUT, LAYOUTS, VERTICAL ),
+      spacing: pixels_setting( SPACING, DEFAULT_SPACING ),
+      padding: pixels_setting( PADDING, content? ? DEFAULT_CONTENT_PADDING : DEFAULT_PADDING ),
+      align: choice_setting( ALIGN, ALIGNS, 'left' ),
+      valign: choice_setting( VALIGN, VALIGNS, 'top' ),
+      frame: find_child_value( FRAME ) == true,
+      title: find_child_value( TITLE ).to_s,
+      visible: visible?,
+      enabled: enabled?,
+      stretch: stretch?
+    }
   end
 
   #
   # Add the panel and its elements to the window's view, inside the
-  # parent (a panel's view, or nil for the window). Every control made
-  # is added to built, so it can forget its view when the window closes.
+  # parent. Every control made is added to built.
   #
   def build_view( window_view, parent, built )
-    view = window_view.add_panel( parent, layout: layout_value )
+    super
     elements = find_child( ELEMENTS )
     return unless elements
 
@@ -91,14 +179,15 @@ class DesktopPanel < Gloo::Core::Obj
         next
       end
 
-      control.build_view( window_view, view, built )
+      control.build_view( window_view, @view, built )
     end
   end
 
   #
-  # A panel keeps no view: nothing to forget.
+  # Add the panel itself to the window's view.
   #
-  def forget_view
+  def make_view( window_view, parent )
+    return window_view.add_panel( parent, view_settings )
   end
 
 
@@ -113,24 +202,46 @@ class DesktopPanel < Gloo::Core::Obj
     {
       :name => KEYWORD,
       :shortcut => KEYWORD_SHORT,
-      :description => 'A panel of controls in a window, laid out in order. A window\'s controls are in its content panel; a panel can hold other panels.',
+      :description => 'A panel of controls in a window, laid out in order. A window\'s controls are in its content panel; panels nest, as deep as needed.',
       :children => [
-        '{layout} (string) — how the elements are laid out: vertical (top to bottom; the only layout for now). Missing means vertical.',
-        '{elements} (container) — the controls, in order: labels, buttons, panels.'
+        '{layout} (string) — vertical (top to bottom) or horizontal (left to right). Missing means vertical.',
+        "{spacing} (integer) — pixels between elements. Missing means #{DEFAULT_SPACING}.",
+        "{padding} (integer) — pixels around the elements, inside the panel. Missing means #{DEFAULT_CONTENT_PADDING} for a window's content panel, #{DEFAULT_PADDING} for a panel inside it.",
+        '{align} (string) — left, center or right: where the elements sit across the panel. Missing means left.',
+        '{valign} (string) — top, center or bottom: where they sit up and down. Missing means top.',
+        '{frame} (boolean) — a border around the panel. Missing means none.',
+        '{title} (string) — a title on the frame.',
+        '{visible} (boolean) — shown or hidden. Missing means shown.',
+        '{enabled} (boolean) — enabled or disabled, with everything in it. Missing means enabled.',
+        '{stretch} (boolean) — take the leftover space in the panel this one is in.',
+        '{elements} (container) — the controls, in order: labels, buttons, images, panels.'
+      ],
+      :messages => [
+        'hide — Hide the panel and what is in it (sets visible).',
+        'show — Show it again.',
+        'disable — Disable the panel and everything in it (sets enabled).',
+        'enable — Enable it again.'
       ],
       :errors => [
-        "A warning for a layout that isn't known ({panel}: '{layout}' is not a layout; using vertical.)",
+        "A warning for a setting that isn't one of its choices ({panel}: '{value}' is not a layout (vertical, horizontal); using vertical.)",
         'A warning for an element that is not a control ({element} is not a control, so it is not shown.)'
       ],
-      :notes => 'More layouts, spacing, padding, alignment and the rest come in a later release of gloo-desktop.',
+      :notes => 'While the window is open, visible and enabled take effect at once; the other settings are read when the window opens. ' \
+                'Any control in a panel\'s elements can have stretch.',
       :examples => <<~EXAMPLES.strip
         content [panel] :
           layout [string] : vertical
+          align [string] : center
+          spacing [int] : 12
+          padding [int] : 24
           elements [can] :
             greeting [label] :
               text [string] : Hello from gloo
-            greet [button] :
-              label [string] : Say hello
+            buttons [panel] :
+              layout [string] : horizontal
+              elements [can] :
+                ok [button] :
+                cancel [button] :
       EXAMPLES
     }
   end

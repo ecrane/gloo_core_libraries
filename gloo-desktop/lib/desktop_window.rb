@@ -64,6 +64,22 @@ class DesktopWindow < Gloo::Core::Obj
   #
   attr_reader :view
 
+  #
+  # The controls built for the window while it's open.
+  #
+  def controls
+    return @controls || []
+  end
+
+  #
+  # A setting changed while the window is open: the title shows at once.
+  #
+  def setting_changed( name )
+    return unless @view && name == TITLE
+
+    @view.update( title: title_value )
+  end
+
 
   # ---------------------------------------------------------------------
   #    Settings
@@ -205,10 +221,11 @@ class DesktopWindow < Gloo::Core::Obj
   #
   def view_closed
     @view = nil
-    @controls&.each( &:forget_view )
+    closed_controls = controls
+    closed_controls.each( &:forget_view )
     @controls = nil
     run_desktop_script ON_CLOSED
-    @desktop&.window_closed( self )
+    @desktop&.window_closed( self, closed_controls )
     @desktop = nil
   end
 
@@ -270,7 +287,7 @@ class DesktopWindow < Gloo::Core::Obj
       ],
       :notes => 'on_closing and on_closed run for every way a window closes: its close button, close, and the desktop stopping. ' \
                 'When the last window closes, the desktop\'s on_last_window runs (not when the desktop is stopping). ' \
-                'Changing a setting (title, a label\'s text) after the window opens does not change it yet.',
+                'While the window is open, a change to its title shows at once; width, height and resizable are read when it opens.',
       :examples => <<~EXAMPLES.strip
         hello [window] :
           title [string] : Hello

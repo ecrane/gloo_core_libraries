@@ -33,6 +33,9 @@ module DesktopBackend
     # The wx timer id of the heartbeat.
     HEARTBEAT_TIMER_ID = 1001
 
+    # The engine, for the views' warnings.
+    attr_reader :engine
+
     #
     # Has wx's loop run in this process? It can run only once.
     #

@@ -6,11 +6,14 @@
 require 'desktop_backend'
 require 'desktop_prompt'
 require 'desktop_script'
+require 'desktop_control'
+require 'desktop_style'
 require 'desktop_app'
 require 'desktop_window'
 require 'desktop_panel'
 require 'desktop_label'
 require 'desktop_button'
+require 'desktop_image'
 
 #
 # Registers the extension.
@@ -34,6 +37,7 @@ class DesktopInit < Gloo::Plugin::Base
     callback.register_obj( DesktopPanel )
     callback.register_obj( DesktopLabel )
     callback.register_obj( DesktopButton )
+    callback.register_obj( DesktopImage )
   end
 
 end

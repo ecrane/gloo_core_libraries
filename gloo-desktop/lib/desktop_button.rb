@@ -8,13 +8,18 @@
 class DesktopButton < Gloo::Core::Obj
 
   include DesktopScript
+  include DesktopControl
 
   KEYWORD = 'button'.freeze
   KEYWORD_SHORT = 'btn'.freeze
   LABEL = 'label'.freeze
   ON_CLICK = 'on_click'.freeze
 
+  # The settings followed while the window is open.
+  FOLLOWED = [ LABEL, ENABLED, DesktopStyle::STYLE ].freeze
+
   NOT_OPEN_ERR = "Could not click %s: its window isn't open.".freeze
+  DISABLED_ERR = 'Could not click %s: it is disabled.'.freeze
 
   #
   # The name of the object type.
@@ -69,17 +74,33 @@ class DesktopButton < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[click]
+    return super + %w[click enable disable]
   end
 
   #
   # Click the button, as a person would: on_click runs. An error if its
-  # window isn't open.
+  # window isn't open, or it's disabled (a person couldn't click it
+  # either).
   #
   def msg_click
     return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return @engine.err( format( DISABLED_ERR, pn ) ) unless enabled? && panels_enabled?
 
     @view.click
+  end
+
+  #
+  # Enable the button.
+  #
+  def msg_enable
+    put_setting ENABLED, true
+  end
+
+  #
+  # Disable the button: it can't be clicked.
+  #
+  def msg_disable
+    put_setting ENABLED, false
   end
 
 
@@ -88,19 +109,36 @@ class DesktopButton < Gloo::Core::Obj
   # ---------------------------------------------------------------------
 
   #
-  # Add the button to the window's view, inside the parent. A click
-  # runs on_click.
+  # Are the panels the button is in enabled? A disabled panel disables
+  # what's in it.
   #
-  def build_view( window_view, parent, built )
-    @view = window_view.add_button( parent, label: label_value ) { run_desktop_script ON_CLICK }
-    built << self
+  def panels_enabled?
+    o = parent
+    while o
+      return false if o.is_a?( DesktopPanel ) && !o.enabled?
+
+      o = o.parent
+    end
+    return true
   end
 
   #
-  # The window has closed: forget the view.
+  # The button's settings, as the backend wants them.
   #
-  def forget_view
-    @view = nil
+  def view_settings
+    return {
+      label: label_value,
+      enabled: enabled?,
+      style: DesktopStyle.for( @engine, self ),
+      stretch: stretch?
+    }
+  end
+
+  #
+  # Add the button to the window's view. A click runs on_click.
+  #
+  def make_view( window_view, parent )
+    return window_view.add_button( parent, view_settings ) { run_desktop_script ON_CLICK }
   end
 
 
@@ -118,15 +156,22 @@ class DesktopButton < Gloo::Core::Obj
       :description => 'A button in a window, in a panel\'s elements. Clicked, it runs on_click.',
       :children => [
         '{label} (string) — the text on the button. Blank means the button\'s name.',
-        '{on_click} (script) — run when the button is clicked.'
+        '{on_click} (script) — run when the button is clicked.',
+        '{enabled} (boolean) — can it be clicked? Missing means yes.',
+        '{style} (alias) — a text style (see the label object).',
+        '{stretch} (boolean) — take the leftover space in its panel.'
       ],
       :messages => [
-        'click — Click the button, as a person would: on_click runs. For tests, and scripts.'
+        'click — Click the button, as a person would: on_click runs. For tests and scripts.',
+        'disable — Disable the button, so it can\'t be clicked (sets enabled).',
+        'enable — Enable it again.'
       ],
       :errors => [
         "Could not click {button}: its window isn't open.",
+        'Could not click {button}: it is disabled. (It, or a panel it is in, is disabled.)',
         'An error in on_click is reported with where it happened, and the window carries on.'
       ],
+      :notes => 'While the window is open, a change to label or enabled shows at once.',
       :examples => <<~EXAMPLES.strip
         greet [button] :
           label [string] : Say hello

@@ -85,6 +85,14 @@ class DesktopApp < Gloo::Core::Obj
     return @windows ||= []
   end
 
+  #
+  # The windows and controls on screen now, which follow their own
+  # settings (by identity).
+  #
+  def live
+    return @live ||= {}.compare_by_identity
+  end
+
 
   # ---------------------------------------------------------------------
   #    Children
@@ -186,6 +194,7 @@ class DesktopApp < Gloo::Core::Obj
   #
   def loop_started
     @windows = []
+    @live = nil
     @stopping = false
     run_desktop_script ON_START
     open_first_window
@@ -203,19 +212,36 @@ class DesktopApp < Gloo::Core::Obj
   end
 
   #
-  # A window has opened.
+  # A window has opened: it and its controls follow their settings.
   #
   def window_opened( window )
     open_windows << window
+    live[ window ] = true
+    window.controls.each { |c| live[ c ] = true }
   end
 
   #
   # A window has closed. After the last one, on_last_window runs,
   # unless the app is stopping.
   #
-  def window_closed( window )
+  def window_closed( window, controls = [] )
     open_windows.delete( window )
+    live.delete( window )
+    controls.each { |c| live.delete( c ) }
     run_desktop_script ON_LAST_WINDOW if open_windows.empty? && !@stopping
+  end
+
+  #
+  # Called by the running app whenever an object's value changes. If
+  # it's a setting of a window or control that's on screen (a label's
+  # text, an image's path), that one updates at once. Anything else,
+  # including an object with no parent yet, is ignored.
+  #
+  def value_changed( obj )
+    owner = obj.parent
+    return unless owner && live.key?( owner )
+
+    owner.setting_changed( obj.name )
   end
 
   #

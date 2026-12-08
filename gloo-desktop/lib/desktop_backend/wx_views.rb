@@ -1,10 +1,13 @@
 # Author::    Eric Crane  (mailto:eric.crane@mac.com)
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
-# The wx backend's views: a window is a wx frame with one wx panel
-# filling it; the window's controls are children of that panel, laid
-# out by sizers. A [panel] is a sizer (it has no wx window of its own),
-# so panels nest without nesting wx windows.
+# The wx backend's views. A window is a wx frame; its content panel is
+# the frame's one child, so it fills it. Each [panel] is a wx panel
+# with two sizers: an inner one that lays out its elements (vertical
+# or horizontal) and an outer one across it that gives the padding,
+# places the group (valign for a vertical panel, align for a
+# horizontal one) and, with a frame, draws the box. A disabled or
+# hidden wx panel disables or hides everything in it.
 #
 # Every call back into gloo (closing, shown, a click) goes through the
 # backend's run_gloo, so Ctrl-C stops that script and an error can't
@@ -13,24 +16,253 @@
 
 module DesktopBackend
 
-  # The space around each control, in pixels.
-  WX_MARGIN = 8
-
   #
-  # A control in a wx window: what was made for it, and for a panel,
-  # the sizer its children go in.
+  # Turning gloo's names into wx's.
   #
-  class WxControlView
+  module WxNames
 
-    attr_reader :control, :sizer
+    # How much a framed panel's box takes up, on each side, for wrapping.
+    FRAME_INDENT = 12
+
+    WEIGHTS = {
+      'light' => :FONTWEIGHT_LIGHT,
+      'normal' => :FONTWEIGHT_NORMAL,
+      'medium' => :FONTWEIGHT_MEDIUM,
+      'semibold' => :FONTWEIGHT_SEMIBOLD,
+      'bold' => :FONTWEIGHT_BOLD,
+      'heavy' => :FONTWEIGHT_HEAVY
+    }.freeze
 
     #
-    # Set up the view of a wx control (nil for a panel) and its sizer
-    # (for a panel).
+    # The sizer flag placing something left, center or right.
     #
-    def initialize( control, sizer = nil )
-      @control = control
-      @sizer = sizer
+    def self.halign( name )
+      return ::Wx::ALIGN_CENTER_HORIZONTAL if name == 'center'
+      return ::Wx::ALIGN_RIGHT if name == 'right'
+
+      return ::Wx::ALIGN_LEFT
+    end
+
+    #
+    # The sizer flag placing something top, center or bottom.
+    #
+    def self.valign( name )
+      return ::Wx::ALIGN_CENTER_VERTICAL if name == 'center'
+      return ::Wx::ALIGN_BOTTOM if name == 'bottom'
+
+      return ::Wx::ALIGN_TOP
+    end
+
+    #
+    # A font weight.
+    #
+    def self.weight( name )
+      return ::Wx::FontWeight.const_get( WEIGHTS[ name ] )
+    end
+
+    #
+    # A wx colour for a name or #rrggbb, or nil (and a warning) if wx
+    # doesn't know it.
+    #
+    def self.colour( engine, name )
+      return ::Wx::Colour.new( name )
+    rescue ArgumentError
+      engine.warn "'#{name}' is not a color wx knows; using the normal color."
+      return nil
+    end
+
+    #
+    # The font for a text style, from the control's own font. Built new
+    # from its face name: on macOS a copy of the system font won't go
+    # italic, but a font made with the same face name will.
+    #
+    def self.font( style, base_font )
+      info = ::Wx::FontInfo.new( style[ :size ] || base_font.get_point_size )
+      info = info.face_name( base_font.get_face_name )
+      info = info.weight( style[ :weight ] ? weight( style[ :weight ] ) : base_font.get_weight )
+      info = info.italic if style[ :italic ]
+      info = info.underlined if style[ :underline ]
+      return ::Wx::Font.new( info )
+    end
+
+    #
+    # Give a control its text style (or plain text, for none), starting
+    # from the font and colour it had.
+    #
+    def self.apply_style( engine, control, style, base_font, base_colour )
+      control.set_font( font( style, base_font ) )
+      colour = style[ :color ] ? colour( engine, style[ :color ] ) : nil
+      control.set_foreground_colour( colour || base_colour )
+    end
+
+  end
+
+  #
+  # A panel in a wx window.
+  #
+  class WxPanelView
+
+    attr_reader :wx, :container, :indent
+
+    #
+    # Make the panel inside the parent wx window, with its settings.
+    # indent is how much narrower than the window its inside is, for
+    # wrapping text.
+    #
+    def initialize( window_view, parent_wx, settings, indent )
+      @window_view = window_view
+      @settings = settings
+      @vertical = settings[ :layout ] != 'horizontal'
+      @wx = ::Wx::Panel.new( parent_wx )
+      @inner = ::Wx::BoxSizer.new( @vertical ? ::Wx::VERTICAL : ::Wx::HORIZONTAL )
+      make_outer( settings )
+      @inner_item = @outer.add( @inner, 1, group_flag | ::Wx::ALL, settings[ :padding ] )
+      @wx.set_sizer( @outer )
+      @count = 0
+      @indent = indent + ( 2 * settings[ :padding ] ) + ( settings[ :frame ] ? 2 * WxNames::FRAME_INDENT : 0 )
+      update( settings, relayout: false )
+    end
+
+    #
+    # Add an element's wx window: after the spacing, placed by the
+    # panel's alignment, or taking the leftover space if it stretches.
+    # expand: fill the panel across (for text aligned within itself).
+    #
+    def add_item( window, settings, expand: false )
+      @inner.add_spacer( @settings[ :spacing ] ) if @count.positive?
+      @count += 1
+      if settings[ :stretch ]
+        # The elements now fill the panel both ways.
+        @inner_item.set_flag( ::Wx::EXPAND | ::Wx::ALL )
+        @inner.add( window, 1, ::Wx::EXPAND )
+      elsif expand
+        @inner.add( window, 0, ::Wx::EXPAND )
+      else
+        @inner.add( window, 0, item_flag )
+      end
+    end
+
+    #
+    # The panel's settings changed while the window is open: shown or
+    # hidden, enabled or disabled.
+    #
+    def update( settings, relayout: true )
+      @settings = settings
+      @wx.show( settings[ :visible ] )
+      @wx.enable( settings[ :enabled ] )
+      @window_view.relayout if relayout
+    end
+
+
+    private
+
+    #
+    # The outer sizer, across the inner one: a box with a frame.
+    #
+    def make_outer( settings )
+      across = @vertical ? ::Wx::HORIZONTAL : ::Wx::VERTICAL
+      if settings[ :frame ]
+        @outer = ::Wx::StaticBoxSizer.new( across, @wx, settings[ :title ].to_s )
+        @container = @outer.get_static_box
+      else
+        @outer = ::Wx::BoxSizer.new( across )
+        @container = @wx
+      end
+    end
+
+    #
+    # Where the group of elements sits: valign for a vertical panel,
+    # align for a horizontal one.
+    #
+    def group_flag
+      return WxNames.valign( @settings[ :valign ] ) if @vertical
+
+      return WxNames.halign( @settings[ :align ] )
+    end
+
+    #
+    # Where each element sits across the panel: align for a vertical
+    # panel, valign for a horizontal one.
+    #
+    def item_flag
+      return WxNames.halign( @settings[ :align ] ) if @vertical
+
+      return WxNames.valign( @settings[ :valign ] )
+    end
+
+  end
+
+  #
+  # A label in a wx window.
+  #
+  class WxLabelView
+
+    #
+    # Make the label in the panel. Text aligned by its style fills the
+    # panel across, so the alignment shows.
+    #
+    def initialize( window_view, panel, settings )
+      @window_view = window_view
+      @panel = panel
+      align = settings[ :style ][ :align ]
+      style = align ? ( text_align( align ) | ::Wx::ST_NO_AUTORESIZE ) : 0
+      @wx = ::Wx::StaticText.new( panel.container, label: settings[ :text ], style: style )
+      @base_font = @wx.get_font
+      @base_colour = @wx.get_foreground_colour
+      panel.add_item( @wx, settings, expand: !align.nil? )
+      update( settings, relayout: false )
+    end
+
+    #
+    # The label's settings changed while the window is open.
+    #
+    def update( settings, relayout: true )
+      @settings = settings
+      WxNames.apply_style( @window_view.engine, @wx, settings[ :style ], @base_font, @base_colour )
+      rewrap
+      @window_view.relayout if relayout
+    end
+
+    #
+    # Put the text back, wrapped to the window's width if it wraps.
+    #
+    def rewrap
+      @wx.set_label( @settings[ :text ] )
+      @wx.wrap( @window_view.wrap_width( @panel ) ) if @settings[ :wrap ]
+    end
+
+
+    private
+
+    #
+    # The window style aligning text within the label.
+    #
+    def text_align( name )
+      return ::Wx::ALIGN_CENTRE_HORIZONTAL if name == 'center'
+      return ::Wx::ALIGN_RIGHT if name == 'right'
+
+      return ::Wx::ALIGN_LEFT
+    end
+
+  end
+
+  #
+  # A button in a wx window.
+  #
+  class WxButtonView
+
+    #
+    # Make the button in the panel; a click runs the block (in gloo).
+    #
+    def initialize( window_view, panel, settings, &on_click )
+      @window_view = window_view
+      @wx = ::Wx::Button.new( panel.container, label: settings[ :label ] )
+      @base_font = @wx.get_font
+      @base_colour = @wx.get_foreground_colour
+      panel.add_item( @wx, settings )
+      backend = window_view.backend
+      @wx.evt_button( @wx.id ) { backend.run_gloo( &on_click ) }
+      update( settings, relayout: false )
     end
 
     #
@@ -38,8 +270,188 @@ module DesktopBackend
     # sends, so it runs on_click the same way.
     #
     def click
-      event = ::Wx::CommandEvent.new( ::Wx::EVT_BUTTON, @control.id )
-      @control.event_handler.process_event( event )
+      event = ::Wx::CommandEvent.new( ::Wx::EVT_BUTTON, @wx.id )
+      @wx.event_handler.process_event( event )
+    end
+
+    #
+    # The button's settings changed while the window is open.
+    #
+    def update( settings, relayout: true )
+      @wx.set_label( settings[ :label ] )
+      @wx.enable( settings[ :enabled ] )
+      WxNames.apply_style( @window_view.engine, @wx, settings[ :style ], @base_font, @base_colour )
+      @window_view.relayout if relayout
+    end
+
+  end
+
+  #
+  # An image in a wx window: a picture fitted to its box.
+  #
+  class WxImageView
+
+    #
+    # Make the image in the panel; a click runs the block (in gloo).
+    #
+    def initialize( window_view, panel, settings, &on_click )
+      @window_view = window_view
+      @on_click = on_click
+      @wx = ::Wx::StaticBitmap.new( panel.container, ::Wx::ID_ANY, bitmap( settings ) )
+      panel.add_item( @wx, settings )
+      watch_clicks
+      update( settings, relayout: false )
+    end
+
+    #
+    # Click the image, as a person would.
+    #
+    def click
+      @window_view.backend.run_gloo( &@on_click )
+    end
+
+    #
+    # The image's settings changed while the window is open: show the
+    # picture again, fitted.
+    #
+    def update( settings, relayout: true )
+      @clickable = settings[ :clickable ]
+      @wx.set_cursor( @clickable ? ::Wx::Cursor.new( ::Wx::StockCursor::CURSOR_HAND ) : ::Wx::NULL_CURSOR )
+      return unless relayout
+
+      @wx.set_bitmap( bitmap( settings ) )
+      @window_view.relayout
+    end
+
+
+    private
+
+    #
+    # A click is the button going down on the picture, then up. On macOS
+    # the native image view sends the mouse-up twice for one click, so a
+    # mouse-up only counts after a mouse-down here.
+    #
+    def watch_clicks
+      backend = @window_view.backend
+      @wx.evt_left_down do |event|
+        @pressed = true
+        event.skip
+      end
+      @wx.evt_leave_window do |event|
+        @pressed = false
+        event.skip
+      end
+      @wx.evt_left_up do |_event|
+        pressed = @pressed
+        @pressed = false
+        backend.run_gloo( &@on_click ) if pressed && @clickable
+      end
+    end
+
+    #
+    # The picture as a bitmap the size of its box; an empty box if
+    # there's no picture. On a Retina screen it's made with twice the
+    # pixels, so it stays sharp.
+    #
+    def bitmap( settings )
+      image = load( settings[ :path ] )
+      if image
+        width, height = box( image.width, image.height, settings[ :width ], settings[ :height ] )
+      else
+        width = settings[ :width ] || settings[ :height ] || 1
+        height = settings[ :height ] || settings[ :width ] || 1
+      end
+      return screen_bitmap( image, width, height, settings[ :fit ] )
+    end
+
+    #
+    # The bitmap for a box of width by height (in screen points): the
+    # picture fitted to it, or clear.
+    #
+    def screen_bitmap( image, width, height, fit )
+      scale = @window_view.scale
+      pixel_width = [ ( width * scale ).round, 1 ].max
+      pixel_height = [ ( height * scale ).round, 1 ].max
+      pixels = image ? fitted( image, pixel_width, pixel_height, fit ) : blank( pixel_width, pixel_height )
+      bitmap = ::Wx::Bitmap.new( pixels )
+      bitmap.set_scale_factor( scale )
+      return bitmap
+    end
+
+    #
+    # Read the picture, or nil (and a warning) if wx can't. Nil for no
+    # path.
+    #
+    def load( path )
+      return nil unless path
+
+      image = ::Wx::Image.new
+      # no_log keeps wx from showing its own error box; it returns nil,
+      # so the result is kept inside it.
+      ok = false
+      ::Wx::LogNull.no_log { ok = image.load_file( path ) }
+      return image if ok && image.ok?
+
+      @window_view.engine.warn "Could not show the picture '#{path}': wx can't read it."
+      return nil
+    end
+
+    #
+    # The box: as given, or with a side left out, worked out from the
+    # picture's shape; with both left out, the picture's own size.
+    #
+    def box( image_width, image_height, width, height )
+      return [ image_width, image_height ] if width.nil? && height.nil?
+      return [ width, ( image_height * width.to_f / image_width ).round ] if height.nil?
+      return [ ( image_width * height.to_f / image_height ).round, height ] if width.nil?
+
+      return [ width, height ]
+    end
+
+    #
+    # The picture fitted to the box: contain, cover or stretch.
+    #
+    def fitted( image, width, height, fit )
+      quality = ::Wx::ImageResizeQuality::IMAGE_QUALITY_HIGH
+      return image.scale( width, height, quality ) if fit == 'stretch'
+
+      scales = [ width.to_f / image.width, height.to_f / image.height ]
+      scale = fit == 'cover' ? scales.max : scales.min
+      new_width = [ ( image.width * scale ).round, 1 ].max
+      new_height = [ ( image.height * scale ).round, 1 ].max
+      scaled = image.scale( new_width, new_height, quality )
+      return cropped( scaled, width, height ) if fit == 'cover'
+
+      return padded( scaled, width, height )
+    end
+
+    #
+    # The middle of the picture, the size of the box.
+    #
+    def cropped( image, width, height )
+      x = ( image.width - width ) / 2
+      y = ( image.height - height ) / 2
+      return image.get_sub_image( ::Wx::Rect.new( x, y, width, height ) )
+    end
+
+    #
+    # The picture in the middle of the box, with clear space around it.
+    #
+    def padded( image, width, height )
+      image.init_alpha unless image.has_alpha
+      x = ( width - image.width ) / 2
+      y = ( height - image.height ) / 2
+      return image.resize( ::Wx::Size.new( width, height ), ::Wx::Point.new( x, y ) )
+    end
+
+    #
+    # A clear picture the size of the box.
+    #
+    def blank( width, height )
+      image = ::Wx::Image.new( 1, 1 )
+      image.init_alpha
+      image.set_alpha( 0, 0, 0 )
+      return image.resize( ::Wx::Size.new( width, height ), ::Wx::Point.new( 0, 0 ) )
     end
 
   end
@@ -49,7 +461,7 @@ module DesktopBackend
   #
   class WxWindowView
 
-    attr_reader :owner
+    attr_reader :owner, :backend
 
     #
     # Make the window (not shown yet) for its owner (the [window]
@@ -59,10 +471,17 @@ module DesktopBackend
       @backend = backend
       @owner = owner
       @frame = ::Wx::Frame.new( nil, title: title, size: [ width, height ], style: frame_style( resizable ) )
-      @panel = ::Wx::Panel.new( @frame )
-      @root = ::Wx::BoxSizer.new( ::Wx::VERTICAL )
-      @panel.set_sizer( @root )
+      @panels = []
+      @labels = []
       @frame.evt_close { |_event| closing }
+      @frame.evt_size { |event| resized( event ) }
+    end
+
+    #
+    # The engine, for warnings.
+    #
+    def engine
+      return @backend.engine
     end
 
     #
@@ -73,33 +492,67 @@ module DesktopBackend
     end
 
     #
-    # Add a panel to the parent (a panel view, or nil for the window).
-    # Vertical is the only layout for now.
+    # Add a panel to the parent (a panel view, or nil for the window:
+    # its content).
     #
-    def add_panel( parent, layout: )
-      sizer = ::Wx::BoxSizer.new( ::Wx::VERTICAL )
-      sizer_of( parent ).add( sizer, 0, ::Wx::EXPAND )
-      return WxControlView.new( nil, sizer )
+    def add_panel( parent, settings )
+      if parent
+        panel = WxPanelView.new( self, parent.container, settings, parent.indent )
+        parent.add_item( panel.wx, settings )
+      else
+        panel = WxPanelView.new( self, @frame, settings, 0 )
+      end
+      @panels << panel
+      return panel
     end
 
     #
     # Add a label to the parent.
     #
-    def add_label( parent, text: )
-      label = ::Wx::StaticText.new( @panel, label: text )
-      sizer_of( parent ).add( label, 0, ::Wx::ALL, WX_MARGIN )
-      return WxControlView.new( label )
+    def add_label( parent, settings )
+      label = WxLabelView.new( self, parent, settings )
+      @labels << label
+      return label
     end
 
     #
     # Add a button to the parent; a click runs the block (in gloo).
     #
-    def add_button( parent, label:, &on_click )
-      button = ::Wx::Button.new( @panel, label: label )
-      sizer_of( parent ).add( button, 0, ::Wx::ALL, WX_MARGIN )
-      backend = @backend
-      button.evt_button( button.id ) { backend.run_gloo( &on_click ) }
-      return WxControlView.new( button )
+    def add_button( parent, settings, &on_click )
+      return WxButtonView.new( self, parent, settings, &on_click )
+    end
+
+    #
+    # Add an image to the parent; a click runs the block (in gloo).
+    #
+    def add_image( parent, settings, &on_click )
+      return WxImageView.new( self, parent, settings, &on_click )
+    end
+
+    #
+    # How many screen pixels to a point: 2 on a Retina screen.
+    #
+    def scale
+      return @frame.get_content_scale_factor
+    end
+
+    #
+    # How wide wrapped text in the panel can be: the window's width,
+    # less the padding and frames around it.
+    #
+    def wrap_width( panel )
+      return [ @frame.get_client_size.width - panel.indent, 40 ].max
+    end
+
+    #
+    # Lay the window out again, after something in it changed: the
+    # frame, then each panel, outside in.
+    #
+    def relayout
+      return unless @frame
+
+      @frame.layout
+      @panels.each { |panel| panel.wx.layout }
     end
 
     #
@@ -107,7 +560,7 @@ module DesktopBackend
     # screen: after wx has drawn it.
     #
     def show
-      @panel.layout
+      relayout
       @frame.centre
       @frame.show
       ::Wx.get_app.call_after { @backend.run_gloo { @owner.view_shown } if open? }
@@ -118,6 +571,13 @@ module DesktopBackend
     #
     def to_front
       @frame&.raise_window
+    end
+
+    #
+    # The window's settings changed while it's open (its title).
+    #
+    def update( settings )
+      @frame&.set_title( settings[ :title ] ) if settings.key?( :title )
     end
 
     #
@@ -140,16 +600,25 @@ module DesktopBackend
     end
 
     #
-    # The sizer for the parent: a panel's, or the window's own.
+    # The window was resized: wx lays it out; then wrapped text is
+    # wrapped to the new width.
     #
-    def sizer_of( parent )
-      return parent ? parent.sizer : @root
+    def resized( event )
+      event.skip
+      return if @labels.empty?
+
+      ::Wx.get_app.call_after do
+        next unless open?
+
+        @labels.each( &:rewrap )
+        relayout
+      end
     end
 
     #
-    # The window is closing (its close button, Cmd-W, close): the owner
-    # hears closing while the window is still there, then it's gone,
-    # then closed. Not twice.
+    # The window is closing (its close button, close): the owner hears
+    # closing while the window is still there, then it's gone, then
+    # closed. Not twice.
     #
     def closing
       return unless @frame

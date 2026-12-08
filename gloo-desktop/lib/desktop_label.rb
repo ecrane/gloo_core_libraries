@@ -1,14 +1,20 @@
 # Author::    Eric Crane  (mailto:eric.crane@mac.com)
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
-# A label: [label]. Text in a window.
+# A label: [label]. Text in a window, in a text style if it has one.
 #
 
 class DesktopLabel < Gloo::Core::Obj
 
+  include DesktopControl
+
   KEYWORD = 'label'.freeze
   KEYWORD_SHORT = 'label'.freeze
   TEXT = 'text'.freeze
+  WRAP = 'wrap'.freeze
+
+  # The settings followed while the window is open.
+  FOLLOWED = [ TEXT, WRAP, DesktopStyle::STYLE ].freeze
 
   #
   # The name of the object type.
@@ -57,18 +63,22 @@ class DesktopLabel < Gloo::Core::Obj
   # ---------------------------------------------------------------------
 
   #
-  # Add the label to the window's view, inside the parent.
+  # The label's settings, as the backend wants them.
   #
-  def build_view( window_view, parent, built )
-    @view = window_view.add_label( parent, text: text_value )
-    built << self
+  def view_settings
+    return {
+      text: text_value,
+      wrap: find_child_value( WRAP ) == true,
+      style: DesktopStyle.for( @engine, self ),
+      stretch: stretch?
+    }
   end
 
   #
-  # The window has closed: forget the view.
+  # Add the label to the window's view.
   #
-  def forget_view
-    @view = nil
+  def make_view( window_view, parent )
+    return window_view.add_label( parent, view_settings )
   end
 
 
@@ -85,12 +95,25 @@ class DesktopLabel < Gloo::Core::Obj
       :shortcut => KEYWORD_SHORT,
       :description => 'A label: text in a window, in a panel\'s elements.',
       :children => [
-        '{text} (string) — the text shown.'
+        '{text} (string) — the text shown.',
+        '{wrap} (boolean) — wrap long text onto more lines, to fit the window\'s width. Missing means one line.',
+        '{style} (alias) — a text style: a container with size, weight, italic, underline, color and align (see Notes).',
+        '{stretch} (boolean) — take the leftover space in its panel.'
       ],
-      :notes => 'Changing text after the window opens does not change the label yet.',
+      :notes => 'A text style is a plain container, usually in the app\'s styles file, that labels and buttons point to with style [alias]. ' \
+                'Its children: size (points), weight (light, normal, medium, semibold, bold, heavy), italic, underline, ' \
+                'color (a name like gray or dark blue, or #rrggbb), align (left, center, right: the text within the label). ' \
+                'Leave a setting out for normal system text. ' \
+                'While the window is open, a change to text or wrap shows at once; a change inside the style shows when the window next opens.',
       :examples => <<~EXAMPLES.strip
-        greeting [label] :
-          text [string] : Hello from gloo
+        styles [can] :
+          title [can] :
+            size [int] : 16
+            weight [string] : bold
+
+        name [label] :
+          text [string] : Scriptorium
+          style [alias] : styles.title
       EXAMPLES
     }
   end
