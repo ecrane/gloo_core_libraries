@@ -14,6 +14,12 @@ require 'desktop_panel'
 require 'desktop_label'
 require 'desktop_button'
 require 'desktop_image'
+require 'desktop_shortcut'
+require 'desktop_menu_part'
+require 'desktop_menu_bar'
+require 'desktop_menu'
+require 'desktop_menu_item'
+require 'desktop_divider'
 
 #
 # Registers the extension.
@@ -38,6 +44,10 @@ class DesktopInit < Gloo::Plugin::Base
     callback.register_obj( DesktopLabel )
     callback.register_obj( DesktopButton )
     callback.register_obj( DesktopImage )
+    callback.register_obj( DesktopMenuBar )
+    callback.register_obj( DesktopMenu )
+    callback.register_obj( DesktopMenuItem )
+    callback.register_obj( DesktopDivider )
   end
 
 end

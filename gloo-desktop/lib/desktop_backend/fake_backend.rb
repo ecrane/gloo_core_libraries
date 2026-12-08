@@ -96,5 +96,54 @@ module DesktopBackend
       return FakeWindowView.new( owner, settings )
     end
 
+    #
+    # The menus in use (the menu bar's spec), and how many times they've
+    # been set.
+    #
+    attr_reader :menus, :menus_set
+
+    #
+    # The names of the About boxes shown.
+    #
+    def abouts
+      return @abouts ||= []
+    end
+
+    #
+    # Use these menus from now on.
+    #
+    def set_menus( spec )
+      @menus = spec
+      @menus_set = ( @menus_set || 0 ) + 1
+    end
+
+    #
+    # Choose a menu item, as a person would.
+    #
+    def choose( item )
+      @app.menu_chosen( item )
+    end
+
+    #
+    # Choose About, as a person would (for tests).
+    #
+    def choose_about
+      @app.about_chosen
+    end
+
+    #
+    # Choose Quit, as a person would (for tests).
+    #
+    def choose_quit
+      @app.quit_chosen
+    end
+
+    #
+    # Show a simple About box: noted, with no screen.
+    #
+    def show_about( name )
+      abouts << name
+    end
+
   end
 end

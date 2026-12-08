@@ -31,11 +31,18 @@ Gem::Specification.new do |spec|
     "lib/desktop_image.rb",
     "lib/desktop_control.rb",
     "lib/desktop_style.rb",
+    "lib/desktop_shortcut.rb",
+    "lib/desktop_menu_part.rb",
+    "lib/desktop_menu_bar.rb",
+    "lib/desktop_menu.rb",
+    "lib/desktop_menu_item.rb",
+    "lib/desktop_divider.rb",
     "lib/desktop_script.rb",
     "lib/desktop_prompt.rb",
     "lib/desktop_backend.rb",
     "lib/desktop_backend/wx_backend.rb",
     "lib/desktop_backend/wx_views.rb",
+    "lib/desktop_backend/wx_menus.rb",
     "lib/desktop_backend/fake_backend.rb",
     "lib/desktop_backend/fake_views.rb"
   ]

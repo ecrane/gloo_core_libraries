@@ -1,0 +1,119 @@
+#
+# menu_bar, menu, menu_item and divider tests, and front_window
+# In Test mode the desktop uses the fake backend: no screen, and every
+# event happens at once.
+#
+load lib desktop
+
+tests [can] :
+  menus [can] :
+
+    types [test] :
+      description [string] : the menu types are registered
+      on_test [script] :
+        exists? object menu_bar
+        assert "expected menu_bar to be registered"
+        exists? object menu
+        assert "expected menu to be registered"
+        exists? object mitem
+        assert "expected mitem to be registered"
+        exists? object divider
+        assert "expected divider to be registered"
+
+    click_item [test] :
+      description [string] : clicking a menu item runs its do
+      clicks [int] : 0
+      d [desktop] :
+        menu_bar [menu_bar] :
+          items [can] :
+            main [menu] :
+              items [can] :
+                go [mitem] :
+                  shortcut [string] : Cmd+G
+                  do [script] :
+                    put tests.menus.click_item.clicks + 1 into tests.menus.click_item.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d.menu_bar.items.main.items.go to click
+        eval ^.clicks = 1
+        assert "expected do to run once"
+        tell ^.d to stop
+
+    click_not_running [test] :
+      description [string] : clicking a menu item when the desktop isn't running is an error
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+        menu_bar [menu_bar] :
+          items [can] :
+            main [menu] :
+              items [can] :
+                go [mitem] :
+                  do [script] :
+                    put tests.menus.click_not_running.clicks + 1 into tests.menus.click_not_running.clicks
+      on_test [script] :
+        tell ^.d.menu_bar.items.main.items.go to click
+        eval ^.clicks = 0
+        assert "expected do not to run"
+
+    disable_item [test] :
+      description [string] : a disabled item can't be chosen; enabled again, it can
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+        menu_bar [menu_bar] :
+          items [can] :
+            main [menu] :
+              items [can] :
+                go [mitem] :
+                  do [script] :
+                    put tests.menus.disable_item.clicks + 1 into tests.menus.disable_item.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d.menu_bar.items.main.items.go to disable
+        tell ^.d.menu_bar.items.main.items.go to click
+        eval ^.clicks = 0
+        assert "expected a disabled item not to run"
+        tell ^.d.menu_bar.items.main.items.go to enable
+        tell ^.d.menu_bar.items.main.items.go to click
+        eval ^.clicks = 1
+        assert "expected an enabled item to run"
+        tell ^.d to stop
+
+    disabled_menu [test] :
+      description [string] : an item in a disabled sub-menu can't be chosen
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+        menu_bar [menu_bar] :
+          items [can] :
+            main [menu] :
+              items [can] :
+                more [menu] :
+                  enabled [bool] : false
+                  items [can] :
+                    go [mitem] :
+                      do [script] :
+                        put tests.menus.disabled_menu.clicks + 1 into tests.menus.disabled_menu.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.d.menu_bar.items.main.items.more.items.go to click
+        eval ^.clicks = 0
+        assert "expected the item not to run"
+        tell ^.d to stop
+
+    front_window [test] :
+      description [string] : front_window points to the window in front
+      d [desktop] :
+      one [window] :
+      two [window] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.one to open
+        tell ^.two to open
+        tell ^.d.front_window to close
+        check ^.two for open?
+        refute "expected the front window (two) to close"
+        check ^.one for open?
+        assert "expected the other window to stay open"
+        tell ^.d to stop

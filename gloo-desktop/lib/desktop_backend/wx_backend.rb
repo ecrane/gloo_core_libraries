@@ -36,6 +36,12 @@ module DesktopBackend
     # The engine, for the views' warnings.
     attr_reader :engine
 
+    # The app (the [desktop]) whose loop is running, for the menus.
+    attr_reader :app
+
+    # The window in front, or nil.
+    attr_reader :front_view
+
     #
     # Has wx's loop run in this process? It can run only once.
     #
@@ -137,7 +143,68 @@ module DesktopBackend
     # Make a window (not shown yet) for its owner, the [window] object.
     #
     def open_window( owner, title:, width:, height:, resizable: )
-      return WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable )
+      view = WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable )
+      window_views << view
+      menus.attach( view.frame )
+      return view
+    end
+
+    #
+    # The windows open now.
+    #
+    def window_views
+      return @window_views ||= []
+    end
+
+    #
+    # A window came to the front.
+    #
+    def window_activated( view )
+      @front_view = view
+    end
+
+    #
+    # A window has gone.
+    #
+    def window_gone( view )
+      window_views.delete( view )
+      @front_view = nil if @front_view.equal?( view )
+    end
+
+
+    # ---------------------------------------------------------------------
+    #    Menus
+    # ---------------------------------------------------------------------
+
+    #
+    # Use these menus (the menu bar's spec): on every window, and on a
+    # Mac, with none open.
+    #
+    def set_menus( spec )
+      menus.set( spec )
+    end
+
+    #
+    # Choose a menu item, as a person would.
+    #
+    def choose( item )
+      menus.choose( item )
+    end
+
+    #
+    # Show a simple About box with the app's name.
+    #
+    def show_about( name )
+      info = ::Wx::AboutDialogInfo.new
+      info.set_name( name.to_s )
+      ::Wx.about_box( info )
+    end
+
+    #
+    # The menus.
+    #
+    def menus
+      return @menus ||= WxMenus.new( self )
     end
 
 

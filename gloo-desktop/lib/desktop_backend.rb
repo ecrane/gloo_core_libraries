@@ -28,7 +28,13 @@
 #                    call twice, and after the loop has ended.
 #   open_window( owner, title:, width:, height:, resizable: )
 #                    A window view for the owner ([window]), not shown
-#                    yet.
+#                    yet, with the menus.
+#   set_menus( spec ) Use these menus (DesktopMenuBar#menu_spec, plus
+#                    app_name) from now on. A chosen item calls the
+#                    app's menu_chosen( item ); About, about_chosen;
+#                    Quit, quit_chosen.
+#   choose( item )   Choose a menu item, as a person would.
+#   show_about( name ) A simple About box.
 #
 # A window view answers:
 #   add_panel( parent, settings ), add_label( parent, settings ),
@@ -43,7 +49,8 @@
 #   update( title: ) The window's title changed.
 #   show             Show it. The owner hears view_shown once it's on
 #                    screen.
-#   to_front         Bring it to the front.
+#   to_front         Bring it to the front. The owner hears
+#                    view_activated whenever it comes to the front.
 #   close            Close it, as its close button does. The owner hears
 #                    view_closing (still there), then view_closed (gone).
 #   open?            Is it open?
@@ -51,6 +58,7 @@
 
 require 'desktop_backend/wx_backend'
 require 'desktop_backend/wx_views'
+require 'desktop_backend/wx_menus'
 require 'desktop_backend/fake_backend'
 require 'desktop_backend/fake_views'
 

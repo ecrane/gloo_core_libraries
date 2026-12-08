@@ -27,12 +27,16 @@ class DesktopApp < Gloo::Core::Obj
   ON_START = 'on_start'.freeze
   FIRST_WINDOW = 'first_window'.freeze
   ON_LAST_WINDOW = 'on_last_window'.freeze
+  ON_ABOUT = 'on_about'.freeze
+  MENU_BAR = 'menu_bar'.freeze
+  FRONT_WINDOW = 'front_window'.freeze
 
   NOT_IN_SCRIPT_MODE_ERR = "Could not start the desktop: an app runs in App mode. Run it with 'gloo --app %s'.".freeze
   ALREADY_RUNNING_ERR = 'Could not start the desktop: it is already running.'.freeze
   LOOP_RAN_ERR = 'Could not start the desktop: its loop has already run in this gloo process, and can run only once. Quit gloo and start it again.'.freeze
   UNAVAILABLE_ERR = 'Could not start the desktop: the toolkit could not be loaded: %s'.freeze
   NOT_A_WINDOW_ERR = "Could not open the first window: '%s' is not a window.".freeze
+  NOT_A_MENU_BAR_WARN = "%s: '%s' is not a menu bar; only the standard menus are shown.".freeze
   UNKNOWN_APP_FOLDER = '<folder>'.freeze
 
   #
@@ -91,6 +95,24 @@ class DesktopApp < Gloo::Core::Obj
   #
   def live
     return @live ||= {}.compare_by_identity
+  end
+
+  #
+  # The menu bar and the menus and items on it, which follow their own
+  # settings while the desktop runs (by identity).
+  #
+  def menu_parts
+    return @menu_parts ||= {}.compare_by_identity
+  end
+
+  #
+  # The window in front, or nil.
+  #
+  def front_window
+    return nil unless find_child( FRONT_WINDOW )
+
+    window = find_child_resolve_alias( FRONT_WINDOW )
+    return window.is_a?( DesktopWindow ) ? window : nil
   end
 
 
@@ -196,7 +218,9 @@ class DesktopApp < Gloo::Core::Obj
     @windows = []
     @live = nil
     @stopping = false
+    point_front_window_at nil
     run_desktop_script ON_START
+    refresh_menus
     open_first_window
     @prompt&.show
   end
@@ -212,10 +236,12 @@ class DesktopApp < Gloo::Core::Obj
   end
 
   #
-  # A window has opened: it and its controls follow their settings.
+  # A window has opened: it's in front, and it and its controls follow
+  # their settings.
   #
   def window_opened( window )
     open_windows << window
+    point_front_window_at window
     live[ window ] = true
     window.controls.each { |c| live[ c ] = true }
   end
@@ -228,6 +254,7 @@ class DesktopApp < Gloo::Core::Obj
     open_windows.delete( window )
     live.delete( window )
     controls.each { |c| live.delete( c ) }
+    point_front_window_at open_windows.last if front_window.equal?( window ) || open_windows.empty?
     run_desktop_script ON_LAST_WINDOW if open_windows.empty? && !@stopping
   end
 
@@ -239,9 +266,62 @@ class DesktopApp < Gloo::Core::Obj
   #
   def value_changed( obj )
     owner = obj.parent
-    return unless owner && live.key?( owner )
+    return unless owner && ( live.key?( owner ) || menu_parts.key?( owner ) )
 
     owner.setting_changed( obj.name )
+  end
+
+  #
+  # A window has come to the front: front_window points to it.
+  #
+  def window_activated( window )
+    point_front_window_at window if open_windows.include?( window )
+  end
+
+
+  # ---------------------------------------------------------------------
+  #    Menus
+  # ---------------------------------------------------------------------
+
+  #
+  # Make the menus (again), from the menu bar, and follow the settings
+  # of what's on it. With no menu bar, there are the standard menus.
+  #
+  def refresh_menus
+    return unless @backend&.running?
+
+    parts = []
+    bar = menu_bar
+    spec = bar ? bar.menu_spec( parts ) : standard_menus
+    spec[ :app_name ] = app_name
+    @menu_parts = {}.compare_by_identity
+    parts.each { |part| @menu_parts[ part ] = true }
+    @backend.set_menus( spec )
+  end
+
+  #
+  # Called by the backend when a menu item is chosen: its do runs.
+  #
+  def menu_chosen( item )
+    item.chosen
+  end
+
+  #
+  # Called by the backend when About is chosen: on_about runs, or
+  # without one, a simple About box shows the app's name.
+  #
+  def about_chosen
+    return run_desktop_script( ON_ABOUT ) if find_child( ON_ABOUT )
+
+    @backend.show_about( app_name )
+  end
+
+  #
+  # Called by the backend when Quit is chosen: the desktop stops (its
+  # windows close, then gloo quits).
+  #
+  def quit_chosen
+    msg_stop
   end
 
   #
@@ -290,6 +370,39 @@ class DesktopApp < Gloo::Core::Obj
   #
   def prompt_wanted?
     return @engine.interactive? && !@engine.args.quiet?
+  end
+
+  #
+  # The menu bar (menu_bar, or what it's an alias to), or nil for none.
+  # One that isn't a menu bar warns.
+  #
+  def menu_bar
+    return nil unless find_child( MENU_BAR )
+
+    bar = find_child_resolve_alias( MENU_BAR )
+    return bar if bar.is_a?( DesktopMenuBar )
+
+    @engine.warn format( NOT_A_MENU_BAR_WARN, pn, find_child( MENU_BAR ).value )
+    return nil
+  end
+
+  #
+  # The standard menus alone, for a desktop with no menu bar.
+  #
+  def standard_menus
+    return { menus: [], about: true, quit: true, edit_menu: true, window_menu: true, close: true }
+  end
+
+  #
+  # Point front_window at the window (nil for none), adding it if it's
+  # not there.
+  #
+  def point_front_window_at( window )
+    path = window ? window.pn : ''
+    child = find_child( FRONT_WINDOW )
+    return @engine.factory.create_alias( FRONT_WINDOW, path, self ) unless child
+
+    child.set_value( path ) unless child.value == path
   end
 
   #
@@ -346,7 +459,10 @@ class DesktopApp < Gloo::Core::Obj
         '{name} (string) — the app\'s name, for display. Blank means the code.',
         '{on_start} (script) — run inside the loop as it starts.',
         '{first_window} (alias) — a window to open when the desktop starts, after on_start.',
-        '{on_last_window} (script) — run after the last open window has closed (after its on_closed), unless the desktop is stopping. Without it, the desktop keeps running with no window open.'
+        '{on_last_window} (script) — run after the last open window has closed (after its on_closed), unless the desktop is stopping. Without it, the desktop keeps running with no window open.',
+        '{menu_bar} (menu_bar, or an alias to one) — the app\'s menu bar: its own menus, plus the standard ones (see the menu_bar object). With none, just the standard menus.',
+        '{on_about} (script) — run when About is chosen. Without it, a simple About box shows the app\'s name.',
+        '{front_window} (alias) — kept by the desktop, pointing to the window in front (blank with none open), for menu scripts that act on it: tell app.desktop.front_window to close.'
       ],
       :messages => [
         'start — Make the desktop the running app and run its loop: on_start runs, then timers and queued work run as they come due. ' \
@@ -362,12 +478,14 @@ class DesktopApp < Gloo::Core::Obj
         'Could not start the desktop: it is already running.',
         'Could not start the desktop: its loop has already run in this gloo process, and can run only once. Quit gloo and start it again.',
         'Could not start the desktop: the toolkit could not be loaded: {why}. (wxRuby3 is not installed or not set up.)',
-        "Could not open the first window: '{first_window}' is not a window."
+        "Could not open the first window: '{first_window}' is not a window.",
+        "A warning for a menu_bar that isn't one ({desktop}: '{menu_bar}' is not a menu bar; only the standard menus are shown.)"
       ],
       :notes => 'A desktop is an app, and runs in App mode: gloo --app {folder}, whose start.gloo starts it from on_load (tell app.desktop to start). ' \
                 'The desktop loop can run only once in each gloo process. ' \
                 'In Test mode (gloo --test) a fake desktop with no screen is used: start runs on_start and returns with the desktop still running, ' \
-                'so a test can go on to check it, and ends with stop.',
+                'so a test can go on to check it, and ends with stop. ' \
+                'Quit, in the menus, stops the desktop the same way as stop.',
       :examples => <<~EXAMPLES.strip
         load lib desktop
 

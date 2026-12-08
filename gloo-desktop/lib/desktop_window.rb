@@ -208,6 +208,14 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
   #
+  # Called by the view when the window comes to the front: the desktop's
+  # front_window points to it.
+  #
+  def view_activated
+    @desktop&.window_activated( self )
+  end
+
+  #
   # Called by the view as the window closes, while it's still there.
   #
   def view_closing

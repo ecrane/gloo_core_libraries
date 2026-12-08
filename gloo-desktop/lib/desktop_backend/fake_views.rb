@@ -113,6 +113,7 @@ module DesktopBackend
     #
     def show
       @shown = true
+      @owner.view_activated
       @owner.view_shown
     end
 
@@ -121,6 +122,7 @@ module DesktopBackend
     #
     def to_front
       @front_count += 1
+      @owner.view_activated
     end
 
     #

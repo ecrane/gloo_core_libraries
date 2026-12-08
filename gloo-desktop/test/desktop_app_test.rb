@@ -54,6 +54,8 @@ class DesktopAppTest < BaseEngineTest
       @stops += 1
     end
 
+    def set_menus( _spec ); end
+
   end
 
   def setup

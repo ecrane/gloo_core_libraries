@@ -52,6 +52,11 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 - `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`
 - `image` (shortcut `img`) — a picture from a file, fitted to a box (`contain`, `cover` or `stretch`); can run `on_click`
 
+- `menu_bar` — the app's menu bar, on the desktop: the app's own menus, plus About, Quit, Close, Edit and Window, each switched off with an `include_…` setting
+- `menu` — a menu: a `title` and `items`; a menu among the items is a sub-menu
+- `menu_item` (shortcut `mitem`) — runs `do` when chosen, or by its `shortcut`
+- `divider` — a line between items
+
 Any control can `stretch` to take its panel's leftover space. Labels and buttons take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
 
 ```gloo
@@ -63,6 +68,28 @@ styles [can] :
 name [label] :
   text [string] : Scriptorium
   style [alias] : styles.title
+```
+
+Shortcuts are written as on a Mac, and gloo-desktop translates them: `Cmd` is ⌘ on a Mac and Ctrl on Windows and Linux; `Ctrl` is the real Control key. A menu bar, with a script that acts on the window in front through the desktop's `front_window`:
+
+```gloo
+app [can] :
+  desktop [desktop] :
+    menu_bar [menu_bar] :
+      items [can] :
+        view [menu] :
+          title [string] : View
+          items [can] :
+            info [mitem] :
+              label [string] : Info
+              shortcut [string] : Cmd+I
+              do [script] :
+                tell info to open
+            div1 [divider] :
+            close_front [mitem] :
+              label [string] : Close This Window
+              do [script] :
+                tell app.desktop.front_window to close
 ```
 
 While a window is open, its controls follow their own settings: `put` a new `text` into a label, or a new `path` into an image, and the window shows it at once.

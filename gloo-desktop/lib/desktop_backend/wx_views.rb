@@ -461,7 +461,7 @@ module DesktopBackend
   #
   class WxWindowView
 
-    attr_reader :owner, :backend
+    attr_reader :owner, :backend, :frame
 
     #
     # Make the window (not shown yet) for its owner (the [window]
@@ -475,6 +475,7 @@ module DesktopBackend
       @labels = []
       @frame.evt_close { |_event| closing }
       @frame.evt_size { |event| resized( event ) }
+      @frame.evt_activate { |event| activated( event ) }
     end
 
     #
@@ -563,6 +564,7 @@ module DesktopBackend
       relayout
       @frame.centre
       @frame.show
+      @backend.window_activated( self )
       ::Wx.get_app.call_after { @backend.run_gloo { @owner.view_shown } if open? }
     end
 
@@ -570,7 +572,11 @@ module DesktopBackend
     # Bring the window to the front.
     #
     def to_front
-      @frame&.raise_window
+      return unless @frame
+
+      @frame.raise_window
+      @backend.window_activated( self )
+      @backend.run_gloo { @owner.view_activated }
     end
 
     #
@@ -616,6 +622,18 @@ module DesktopBackend
     end
 
     #
+    # The window came to the front (or went behind another): the owner
+    # hears it's in front.
+    #
+    def activated( event )
+      event.skip
+      return unless event.get_active && open?
+
+      @backend.window_activated( self )
+      @backend.run_gloo { @owner.view_activated }
+    end
+
+    #
     # The window is closing (its close button, close): the owner hears
     # closing while the window is still there, then it's gone, then
     # closed. Not twice.
@@ -626,6 +644,7 @@ module DesktopBackend
       @backend.run_gloo { @owner.view_closing }
       frame = @frame
       @frame = nil
+      @backend.window_gone( self )
       frame.destroy
       @backend.run_gloo { @owner.view_closed }
     end
