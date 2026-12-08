@@ -1,0 +1,179 @@
+#
+# window, panel, label and button tests
+# In Test mode the desktop uses the fake backend: no screen, and every
+# event happens at once.
+#
+load lib desktop
+
+tests [can] :
+  window [can] :
+
+    types [test] :
+      description [string] : the window and control types are registered
+      on_test [script] :
+        exists? object window
+        assert "expected window to be registered"
+        exists? object panel
+        assert "expected panel to be registered"
+        exists? object label
+        assert "expected label to be registered"
+        exists? object button
+        assert "expected button to be registered"
+
+    default_children [test] :
+      description [string] : create gives a window its settings and an empty content panel
+      on_test [script] :
+        create tests.window.default_children.w as window
+        exists? instance tests.window.default_children.w.title
+        assert "expected a title"
+        exists? instance tests.window.default_children.w.content.elements
+        assert "expected content with elements"
+
+    open_needs_the_desktop [test] :
+      description [string] : opening a window before the desktop starts is an error
+      expect_errors [bool] : true
+      w [window] :
+      on_test [script] :
+        tell ^.w to open
+        check ^.w for open?
+        refute "expected the window not to open"
+
+    open_events [test] :
+      description [string] : open runs on_open, then on_shown
+      log [string] :
+      d [desktop] :
+      w [window] :
+        on_open [script] :
+          put tests.window.open_events.log + 'open ' into tests.window.open_events.log
+        on_shown [script] :
+          put tests.window.open_events.log + 'shown ' into tests.window.open_events.log
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        check ^.w for open?
+        assert "expected the window to be open"
+        eval ^.log = 'open shown '
+        assert "expected on_open, then on_shown"
+        tell ^.d to stop
+
+    open_again [test] :
+      description [string] : opening an open window does not run on_open again
+      opens [int] : 0
+      d [desktop] :
+      w [window] :
+        on_open [script] :
+          put tests.window.open_again.opens + 1 into tests.window.open_again.opens
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w to open
+        eval ^.opens = 1
+        assert "expected on_open to run once"
+        tell ^.d to stop
+
+    close_events [test] :
+      description [string] : close runs on_closing while open, then on_closed
+      log [string] :
+      d [desktop] :
+      w [window] :
+        on_closing [script] :
+          check tests.window.close_events.w for open?
+          put tests.window.close_events.log + 'closing ' + it + ' ' into tests.window.close_events.log
+        on_closed [script] :
+          check tests.window.close_events.w for open?
+          put tests.window.close_events.log + 'closed ' + it into tests.window.close_events.log
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w to close
+        eval ^.log = 'closing true closed false'
+        assert "expected on_closing (open), then on_closed (gone)"
+        tell ^.d to stop
+
+    last_window [test] :
+      description [string] : on_last_window runs when the last window closes
+      ran [bool] : false
+      d [desktop] :
+        on_last_window [script] :
+          put true into tests.window.last_window.ran
+      a [window] :
+      b [window] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.a to open
+        tell ^.b to open
+        tell ^.a to close
+        eval ^.ran
+        refute "expected on_last_window to wait for the last window"
+        tell ^.b to close
+        eval ^.ran
+        assert "expected on_last_window after the last window"
+        tell ^.d to stop
+
+    stop_closes_windows [test] :
+      description [string] : stopping the desktop closes its windows, without on_last_window
+      log [string] :
+      d [desktop] :
+        on_last_window [script] :
+          put tests.window.stop_closes_windows.log + 'last ' into tests.window.stop_closes_windows.log
+      w [window] :
+        on_closed [script] :
+          put tests.window.stop_closes_windows.log + 'closed ' into tests.window.stop_closes_windows.log
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.d to stop
+        check ^.w for open?
+        refute "expected the window to be closed"
+        eval ^.log = 'closed '
+        assert "expected on_closed and not on_last_window"
+
+    first_window [test] :
+      description [string] : the desktop opens first_window when it starts
+      d [desktop] :
+        first_window [alias] : tests.window.first_window.w
+      w [window] :
+      on_test [script] :
+        tell ^.d to start
+        check ^.w for open?
+        assert "expected the first window to be open"
+        tell ^.d to stop
+
+    click [test] :
+      description [string] : click runs a button's on_click
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            greeting [label] :
+              text [string] : Hello
+            go [button] :
+              on_click [script] :
+                put tests.window.click.clicks + 1 into tests.window.click.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.go to click
+        tell ^.w.content.elements.go to click
+        eval ^.clicks = 2
+        assert "expected on_click to run twice"
+        tell ^.d to stop
+
+    click_closed [test] :
+      description [string] : clicking a button whose window is closed is an error
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            go [button] :
+              on_click [script] :
+                put tests.window.click_closed.clicks + 1 into tests.window.click_closed.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w.content.elements.go to click
+        eval ^.clicks = 0
+        assert "expected on_click not to run"
+        tell ^.d to stop

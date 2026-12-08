@@ -10,11 +10,16 @@ class DesktopBackendTest < BaseEngineTest
   #
   class CountingApp
 
-    attr_reader :starts, :beats
+    attr_reader :starts, :beats, :endings
 
     def initialize
       @starts = 0
       @beats = 0
+      @endings = 0
+    end
+
+    def loop_ending
+      @endings += 1
     end
 
     def loop_started
@@ -92,10 +97,12 @@ class DesktopBackendTest < BaseEngineTest
 
   def test_fake_stop_twice
     b = DesktopBackend::FakeBackend.new( @engine )
-    b.run_loop( CountingApp.new )
+    app = CountingApp.new
+    b.run_loop( app )
     b.stop_loop
     b.stop_loop
     refute b.running?
+    assert_equal 1, app.endings
   end
 
   def test_fake_loop_can_run_again
@@ -156,7 +163,7 @@ class DesktopBackendTest < BaseEngineTest
 
   def test_wx_ctrl_c_in_gloo_is_noted
     b = DesktopBackend::WxBackend.new( @engine )
-    b.send( :with_ctrl_c ) { raise Interrupt }
+    b.run_gloo { raise Interrupt }
     assert b.instance_variable_get( :@interrupted )
   ensure
     trap( 'INT', 'DEFAULT' )
@@ -164,7 +171,7 @@ class DesktopBackendTest < BaseEngineTest
 
   def test_wx_error_in_gloo_is_reported
     b = DesktopBackend::WxBackend.new( @engine )
-    errors = capture_errors { b.send( :with_ctrl_c ) { raise 'boom' } }
+    errors = capture_errors { b.run_gloo { raise 'boom' } }
     assert_equal [ 'boom' ], errors
     refute b.instance_variable_get( :@interrupted )
   ensure
@@ -174,7 +181,7 @@ class DesktopBackendTest < BaseEngineTest
   def test_wx_ctrl_c_goes_back_to_ruby_while_gloo_runs
     b = DesktopBackend::WxBackend.new( @engine )
     inside = nil
-    b.send( :with_ctrl_c ) { inside = trap( 'INT', 'DEFAULT' ) }
+    b.run_gloo { inside = trap( 'INT', 'DEFAULT' ) }
     assert_equal 'DEFAULT', inside
     # Afterwards, Ctrl-C is only noted again.
     assert_kind_of Proc, trap( 'INT', 'DEFAULT' )

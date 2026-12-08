@@ -6,6 +6,9 @@
 # with the loop still "running", so a gloo test can go on to click,
 # type and check values, and end with `tell desktop to stop`.
 #
+# Windows and controls are FakeWindowView and FakeControlView: no
+# screen, and every event happens at once.
+#
 # Unlike wx's, its loop can run again once it has stopped, so every
 # test can start its own desktop. It has no heartbeat of its own; a
 # unit test can call beat.
@@ -76,10 +79,21 @@ module DesktopBackend
     end
 
     #
-    # Stop the fake loop. Safe to call twice.
+    # Stop the fake loop: the app closes its windows first, as in the
+    # real loop. Safe to call twice.
     #
     def stop_loop
+      return unless @running
+
+      @app.loop_ending
       @running = false
+    end
+
+    #
+    # Make a window (not shown yet) for its owner, the [window] object.
+    #
+    def open_window( owner, **settings )
+      return FakeWindowView.new( owner, settings )
     end
 
   end

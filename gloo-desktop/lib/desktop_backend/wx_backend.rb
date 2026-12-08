@@ -15,10 +15,10 @@
 #     name): gloo's params are hidden while it starts.
 #   - Ctrl-C raised inside wx's own code escapes as a raw backtrace and
 #     ends the process. So while the loop runs, Ctrl-C is only noted
-#     (with_ctrl_c_noted), and the next beat ends the loop; Interrupt is
+#     (note_interrupt), and the next beat ends the loop; Interrupt is
 #     raised once wx has returned, where gloo reports it. While gloo
 #     itself runs (on_start, a beat), Ctrl-C goes back to Ruby
-#     (with_ctrl_c), so it stops that script, the gloo way.
+#     (run_gloo), so it stops that script, the gloo way.
 #
 # The loop stays up with no window open, until it's stopped (Design
 # Q8: gloo-desktop never quits on its own).
@@ -119,16 +119,22 @@ module DesktopBackend
     end
 
     #
-    # End wx's loop. Safe to call twice, and after the loop has ended:
-    # wx objects are never touched once it's over.
+    # Ask wx's loop to end. The next beat closes the open windows (their
+    # scripts run inside the loop) and ends it. Safe to call twice, and
+    # after the loop has ended: wx objects are never touched once it's
+    # over.
     #
     def stop_loop
       return unless @running
 
-      # Asked before wx's loop has begun (eg. from on_start), wx would
-      # ignore the exit: the next beat asks again.
       @stop_requested = true
-      ::Wx.get_app&.exit_main_loop
+    end
+
+    #
+    # Make a window (not shown yet) for its owner, the [window] object.
+    #
+    def open_window( owner, title:, width:, height:, resizable: )
+      return WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable )
     end
 
 
@@ -171,7 +177,34 @@ module DesktopBackend
       ARGV.replace( saved_argv )
       ::Wx.get_app.set_exit_on_frame_delete( false )
       start_heartbeat
-      with_ctrl_c { @app.loop_started }
+      run_gloo { @app.loop_started }
+    end
+
+    #
+    # Run gloo (the block) from inside wx's loop (on_start, a beat, a
+    # window's or a control's event), with Ctrl-C given back to Ruby, so
+    # it stops the script that's running (the app runs it inside
+    # run_interruptible). An Interrupt that gets out, or any error, must
+    # not reach wx's own code: Ctrl-C is noted (ending the loop), and an
+    # error is reported the gloo way, so the loop carries on. A run
+    # inside a run (a script that clicks a button) passes straight
+    # through.
+    #
+    def run_gloo
+      return yield if @in_gloo
+
+      begin
+        @in_gloo = true
+        trap( 'INT', 'DEFAULT' )
+        yield
+      rescue Interrupt
+        note_interrupt
+      rescue StandardError, ScriptError => e
+        @engine.handle_exception e
+      ensure
+        @in_gloo = false
+        trap( 'INT' ) { note_interrupt }
+      end
     end
 
     private
@@ -179,7 +212,9 @@ module DesktopBackend
     #
     # A beat every HEARTBEAT_MS: the app's beat (timers, queued work, the
     # debugging prompt), or, after Ctrl-C or stop_loop, the end of the
-    # loop.
+    # loop: the app closes its windows, then the loop ends. (Asked
+    # before wx's loop has begun, eg. from on_start, an exit would be
+    # ignored; the beat comes once it runs.)
     #
     def start_heartbeat
       wx_app = ::Wx.get_app
@@ -192,16 +227,10 @@ module DesktopBackend
     # One beat.
     #
     def heartbeat
-      return end_loop if @interrupted || @stop_requested
+      return run_gloo { @app.beat } unless @interrupted || @stop_requested
 
-      with_ctrl_c { @app.beat }
-    end
-
-    #
-    # End wx's loop now: no more beats.
-    #
-    def end_loop
       @heartbeat.stop
+      run_gloo { @app.loop_ending }
       ::Wx.get_app.exit_main_loop
     end
 
@@ -216,24 +245,6 @@ module DesktopBackend
     #
     def note_interrupt
       @interrupted = true
-    end
-
-    #
-    # Run gloo (the block) with Ctrl-C given back to Ruby, so it stops
-    # the script that's running (the app runs it inside
-    # run_interruptible). An Interrupt that gets out, or any error, must
-    # not reach wx's own code: Ctrl-C is noted (ending the loop), and an
-    # error is reported the gloo way, so the loop carries on.
-    #
-    def with_ctrl_c
-      trap( 'INT', 'DEFAULT' )
-      yield
-    rescue Interrupt
-      note_interrupt
-    rescue StandardError, ScriptError => e
-      @engine.handle_exception e
-    ensure
-      trap( 'INT' ) { note_interrupt }
     end
 
   end

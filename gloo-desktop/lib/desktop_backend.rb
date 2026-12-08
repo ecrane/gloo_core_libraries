@@ -23,14 +23,31 @@
 #   run_loop( app )  Run the loop. Calls app.loop_started inside it,
 #                    and (when the loop has a heartbeat) app.beat about
 #                    every HEARTBEAT_MS.
-#   stop_loop        End the loop. Safe to call twice, and after the
-#                    loop has ended.
+#   stop_loop        End the loop: app.loop_ending runs inside it first
+#                    (the app closes its windows), then it ends. Safe to
+#                    call twice, and after the loop has ended.
+#   open_window( owner, title:, width:, height:, resizable: )
+#                    A window view for the owner ([window]), not shown
+#                    yet.
 #
-# The objects of later slices (windows, controls) add to this.
+# A window view answers:
+#   add_panel( parent, layout: ), add_label( parent, text: ),
+#   add_button( parent, label: ) { on click }
+#                    Add a control to the parent (a panel's view, or
+#                    nil for the window itself); each gives the
+#                    control's view. A button's view answers click.
+#   show             Show it. The owner hears view_shown once it's on
+#                    screen.
+#   to_front         Bring it to the front.
+#   close            Close it, as its close button does. The owner hears
+#                    view_closing (still there), then view_closed (gone).
+#   open?            Is it open?
 #
 
 require 'desktop_backend/wx_backend'
+require 'desktop_backend/wx_views'
 require 'desktop_backend/fake_backend'
+require 'desktop_backend/fake_views'
 
 module DesktopBackend
 

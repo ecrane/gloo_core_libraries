@@ -24,10 +24,17 @@ Gem::Specification.new do |spec|
     "README.md",
     "lib/gloo-desktop.rb",
     "lib/desktop_app.rb",
+    "lib/desktop_window.rb",
+    "lib/desktop_panel.rb",
+    "lib/desktop_label.rb",
+    "lib/desktop_button.rb",
+    "lib/desktop_script.rb",
     "lib/desktop_prompt.rb",
     "lib/desktop_backend.rb",
     "lib/desktop_backend/wx_backend.rb",
-    "lib/desktop_backend/fake_backend.rb"
+    "lib/desktop_backend/wx_views.rb",
+    "lib/desktop_backend/fake_backend.rb",
+    "lib/desktop_backend/fake_views.rb"
   ]
 
   spec.require_paths = ['lib']

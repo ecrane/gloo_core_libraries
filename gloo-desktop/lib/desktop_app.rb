@@ -19,16 +19,20 @@ class DesktopApp < Gloo::Core::Obj
 
   # A desktop is an app: started, it's the running app (code, name).
   include Gloo::Core::AppObj
+  include DesktopScript
 
   KEYWORD = 'desktop'.freeze
   KEYWORD_SHORT = 'desktop'.freeze
   APP_KIND = 'desktop'.freeze
   ON_START = 'on_start'.freeze
+  FIRST_WINDOW = 'first_window'.freeze
+  ON_LAST_WINDOW = 'on_last_window'.freeze
 
   NOT_IN_SCRIPT_MODE_ERR = "Could not start the desktop: an app runs in App mode. Run it with 'gloo --app %s'.".freeze
   ALREADY_RUNNING_ERR = 'Could not start the desktop: it is already running.'.freeze
   LOOP_RAN_ERR = 'Could not start the desktop: its loop has already run in this gloo process, and can run only once. Quit gloo and start it again.'.freeze
   UNAVAILABLE_ERR = 'Could not start the desktop: the toolkit could not be loaded: %s'.freeze
+  NOT_A_WINDOW_ERR = "Could not open the first window: '%s' is not a window.".freeze
   UNKNOWN_APP_FOLDER = '<folder>'.freeze
 
   #
@@ -50,6 +54,35 @@ class DesktopApp < Gloo::Core::Obj
   #
   def app_kind
     return APP_KIND
+  end
+
+  #
+  # The desktop that's running, its loop up, or nil.
+  #
+  def self.running( engine )
+    app = engine.running_app.obj
+    return nil unless app.is_a?( DesktopApp ) && app.loop_running?
+
+    return app
+  end
+
+  #
+  # The backend the desktop runs on, once started.
+  #
+  attr_reader :backend
+
+  #
+  # Is the desktop's loop running?
+  #
+  def loop_running?
+    return @backend ? @backend.running? : false
+  end
+
+  #
+  # The windows open now, oldest first.
+  #
+  def open_windows
+    return @windows ||= []
   end
 
 
@@ -148,11 +181,41 @@ class DesktopApp < Gloo::Core::Obj
 
   #
   # Called by the backend inside the loop as it starts: run on_start,
-  # then show the debugging prompt, if there is one.
+  # open the first window, then show the debugging prompt, if there is
+  # one.
   #
   def loop_started
-    run_script ON_START
+    @windows = []
+    @stopping = false
+    run_desktop_script ON_START
+    open_first_window
     @prompt&.show
+  end
+
+  #
+  # Called by the backend inside the loop as it ends (stop, Ctrl-C):
+  # close each open window the normal way, so its on_closing and
+  # on_closed run. Not on_last_window: the app is already stopping.
+  #
+  def loop_ending
+    @stopping = true
+    open_windows.dup.each( &:close_window )
+  end
+
+  #
+  # A window has opened.
+  #
+  def window_opened( window )
+    open_windows << window
+  end
+
+  #
+  # A window has closed. After the last one, on_last_window runs,
+  # unless the app is stopping.
+  #
+  def window_closed( window )
+    open_windows.delete( window )
+    run_desktop_script ON_LAST_WINDOW if open_windows.empty? && !@stopping
   end
 
   #
@@ -204,16 +267,17 @@ class DesktopApp < Gloo::Core::Obj
   end
 
   #
-  # Run one of the desktop's scripts, if it has it. Ctrl-C stops it
-  # the gloo way, and an error is reported, so the loop carries on.
+  # Open the window first_window points to, if there is one.
   #
-  def run_script( name )
-    o = find_child name
-    return unless o
+  def open_first_window
+    return unless find_child( FIRST_WINDOW )
 
-    @engine.run_interruptible { Gloo::Exec::Dispatch.message( @engine, 'run', o ) }
-  rescue StandardError, ScriptError => e
-    @engine.handle_exception e
+    window = find_child_resolve_alias( FIRST_WINDOW )
+    unless window.is_a?( DesktopWindow )
+      return @engine.err( format( NOT_A_WINDOW_ERR, find_child( FIRST_WINDOW ).value ) )
+    end
+
+    window.open_window
   end
 
   #
@@ -250,11 +314,13 @@ class DesktopApp < Gloo::Core::Obj
       :name => KEYWORD,
       :shortcut => KEYWORD_SHORT,
       :description => 'A desktop app. Started, it becomes the running app and runs the desktop loop, with gloo inside it, until it is stopped. ' \
-                      'Windows, menus and controls are added to it in later releases of gloo-desktop.',
+                      'Its windows are [window] objects; first_window opens when it starts.',
       :children => [
         '{code} (string) — the app\'s code, for its log files and settings. Blank means the name of the app\'s folder.',
         '{name} (string) — the app\'s name, for display. Blank means the code.',
-        '{on_start} (script) — run inside the loop as it starts.'
+        '{on_start} (script) — run inside the loop as it starts.',
+        '{first_window} (alias) — a window to open when the desktop starts, after on_start.',
+        '{on_last_window} (script) — run after the last open window has closed (after its on_closed), unless the desktop is stopping. Without it, the desktop keeps running with no window open.'
       ],
       :messages => [
         'start — Make the desktop the running app and run its loop: on_start runs, then timers and queued work run as they come due. ' \
@@ -262,16 +328,17 @@ class DesktopApp < Gloo::Core::Obj
           'started from a command typed at the gloo > prompt, it goes back to the prompt instead. ' \
           'While it runs at a terminal, a plain gloo (desktop) > prompt reads commands, for debugging (no editing or history; Ctrl-D closes it). ' \
           'Ctrl-C stops a script that is running; with nothing running, it ends the loop.',
-        'stop — End the loop. Safe to send to a desktop that is not running.',
+        'stop — End the loop. Each open window closes first, the normal way (on_closing, then on_closed). Safe to send to a desktop that is not running.',
         'running? — Is the desktop running? It is true or false.'
       ],
       :errors => [
         "Could not start the desktop: an app runs in App mode. Run it with 'gloo --app {folder}'. (Started from a script run.)",
         'Could not start the desktop: it is already running.',
         'Could not start the desktop: its loop has already run in this gloo process, and can run only once. Quit gloo and start it again.',
-        'Could not start the desktop: the toolkit could not be loaded: {why}. (wxRuby3 is not installed or not set up.)'
+        'Could not start the desktop: the toolkit could not be loaded: {why}. (wxRuby3 is not installed or not set up.)',
+        "Could not open the first window: '{first_window}' is not a window."
       ],
-      :notes => 'A desktop is an app, and runs in App mode: gloo --app {folder}, whose start.gloo ends with tell app.desktop to start. ' \
+      :notes => 'A desktop is an app, and runs in App mode: gloo --app {folder}, whose start.gloo starts it from on_load (tell app.desktop to start). ' \
                 'The desktop loop can run only once in each gloo process. ' \
                 'In Test mode (gloo --test) a fake desktop with no screen is used: start runs on_start and returns with the desktop still running, ' \
                 'so a test can go on to check it, and ends with stop.',
@@ -279,13 +346,16 @@ class DesktopApp < Gloo::Core::Obj
         load lib desktop
 
         app [can] :
+          on_load [script] :
+            tell app.desktop to start
           desktop [desktop] :
             code [string] : hello
             name [string] : Hello
+            first_window [alias] : hello
             on_start [script] :
               log 'Hello started' (info)
-
-        tell app.desktop to start
+            on_last_window [script] :
+              tell app.desktop to stop
       EXAMPLES
     }
   end
