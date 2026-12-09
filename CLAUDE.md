@@ -15,7 +15,7 @@ How to build a library and work on one (layout, gemspec, entry point, object typ
 | `gloo-mysql` | MySQL driver: `mysql` |
 | `gloo-pg` | PostgreSQL driver: `postgres` |
 | `gloo-sqlite` | SQLite driver: `sqlite` |
-| `gloo-desktop` | Native desktop apps (wxRuby3): `desktop`, `window`, `panel`, `label`, `button`, `image`, `menu_bar`, `menu`, `menu_item`, `divider` |
+| `gloo-desktop` | Native desktop apps (wxRuby3): `desktop`, `window`, `panel`, `label`, `button`, `image`, `link`, `menu_bar`, `menu`, `menu_item`, `divider` |
 | `gloo-email` | Send (SMTP) and fetch (IMAP) email: `email`, `email_smtp`, `email_imap` |
 | `gloo-md` | Markdown, and Markdown files with frontmatter: `markdown`, `md_doc` |
 | `gloo-test` | The test runner (`gloo --test`): `test`, and the verbs `assert`, `refute` |

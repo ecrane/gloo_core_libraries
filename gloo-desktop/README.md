@@ -49,15 +49,16 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 - `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`
 - `panel` — a panel of controls, laid out vertically or horizontally, with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
 - `label` — text in a window, optionally wrapped
-- `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`
+- `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `look : link` it looks like a link but still runs `on_click`
 - `image` (shortcut `img`) — a picture from a file, fitted to a box (`contain`, `cover` or `stretch`); can run `on_click`
+- `link` — a link to a web page: `text` and `url`; clicked, it opens the browser. It has no script: buttons do things in the app, links go to the web
 
 - `menu_bar` — the app's menu bar, on the desktop: the app's own menus, plus About, Quit, Close, Edit and Window, each switched off with an `include_…` setting
 - `menu` — a menu: a `title` and `items`; a menu among the items is a sub-menu
 - `menu_item` (shortcut `mitem`) — runs `do` when chosen, or by its `shortcut`
 - `divider` — a line between items
 
-Any control can `stretch` to take its panel's leftover space. Labels and buttons take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
+Any control can `stretch` to take its panel's leftover space. Labels, buttons and links take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
 
 ```gloo
 styles [can] :
@@ -68,6 +69,20 @@ styles [can] :
 name [label] :
   text [string] : Scriptorium
   style [alias] : styles.title
+```
+
+A button that looks like a link, for something in the app, and a link to the web. A style's `align` places either one in a vertical panel:
+
+```gloo
+book [button] :
+  label [string] : Clean Code
+  look [string] : link
+  on_click [script] :
+    tell book_window to open
+
+site [link] :
+  text [string] : Ruby's home page
+  url [string] : https://www.ruby-lang.org
 ```
 
 Shortcuts are written as on a Mac, and gloo-desktop translates them: `Cmd` is ⌘ on a Mac and Ctrl on Windows and Linux; `Ctrl` is the real Control key. A menu bar, with a script that acts on the window in front through the desktop's `front_window`:

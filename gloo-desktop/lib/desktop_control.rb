@@ -2,7 +2,7 @@
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
 # What every control in a window shares ([panel], [label], [button],
-# [image]). Included in the control's class, which defines:
+# [image], [link]). Included in the control's class, which defines:
 #   make_view( window_view, parent )  add itself to the window's view
 #   view_settings                     its settings, as the backend
 #                                     wants them

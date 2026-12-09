@@ -1,0 +1,69 @@
+#
+# link-look button and link tests
+# In Test mode the desktop uses the fake backend: no screen, and every
+# event happens at once (a link's click opens no browser).
+#
+load lib desktop
+
+tests [can] :
+  links [can] :
+
+    link_type [test] :
+      description [string] : the link type is registered, with text and url
+      on_test [script] :
+        exists? object link
+        assert "expected link to be registered"
+        create tests.links.link_type.l as link
+        exists? tests.links.link_type.l.url
+        assert "expected a new link to have a url"
+
+    link_look_button [test] :
+      description [string] : a button with look link still runs on_click
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            book [button] :
+              label [string] : Kairos Rule
+              look [string] : link
+              on_click [script] :
+                put tests.links.link_look_button.clicks + 1 into tests.links.link_look_button.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.book to click
+        eval ^.clicks = 1
+        assert "expected on_click to run once"
+        tell ^.d to stop
+
+    click_link [test] :
+      description [string] : clicking a link with a url is not an error
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            site [link] :
+              text [string] : Ruby
+              url [string] : https://www.ruby-lang.org
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.site to click
+        eval ^.w.content.elements.site.url = 'https://www.ruby-lang.org'
+        assert "expected the url to be unchanged"
+        tell ^.d to stop
+
+    link_with_no_url [test] :
+      description [string] : clicking a link with no url is an error
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            empty [link] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.empty to click
+        tell ^.d to stop

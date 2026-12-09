@@ -145,5 +145,20 @@ module DesktopBackend
       abouts << name
     end
 
+    #
+    # The web pages opened.
+    #
+    def opened_urls
+      return @opened_urls ||= []
+    end
+
+    #
+    # Open a web page: noted, with no browser.
+    #
+    def open_url( url )
+      opened_urls << url
+      return true
+    end
+
   end
 end

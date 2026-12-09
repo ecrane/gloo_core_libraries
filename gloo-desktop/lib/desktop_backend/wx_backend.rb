@@ -201,6 +201,13 @@ module DesktopBackend
     end
 
     #
+    # Open a web page in the browser. True if it opened.
+    #
+    def open_url( url )
+      return ::Wx.launch_default_browser( url )
+    end
+
+    #
     # The menus.
     #
     def menus

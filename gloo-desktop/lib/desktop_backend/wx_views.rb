@@ -127,8 +127,10 @@ module DesktopBackend
     # Add an element's wx window: after the spacing, placed by the
     # panel's alignment, or taking the leftover space if it stretches.
     # expand: fill the panel across (for text aligned within itself).
+    # align: where it sits across a vertical panel (left, center,
+    # right), in place of the panel's own align.
     #
-    def add_item( window, settings, expand: false )
+    def add_item( window, settings, expand: false, align: nil )
       @inner.add_spacer( @settings[ :spacing ] ) if @count.positive?
       @count += 1
       if settings[ :stretch ]
@@ -137,6 +139,8 @@ module DesktopBackend
         @inner.add( window, 1, ::Wx::EXPAND )
       elsif expand
         @inner.add( window, 0, ::Wx::EXPAND )
+      elsif align && @vertical
+        @inner.add( window, 0, WxNames.halign( align ) )
       else
         @inner.add( window, 0, item_flag )
       end
@@ -282,6 +286,68 @@ module DesktopBackend
       @wx.enable( settings[ :enabled ] )
       WxNames.apply_style( @window_view.engine, @wx, settings[ :style ], @base_font, @base_colour )
       @window_view.relayout if relayout
+    end
+
+  end
+
+  #
+  # A link in a wx window: wx's hyperlink control, for a [link] and for
+  # a [button] with look : link. A click runs the block (in gloo)
+  # instead of wx opening the url itself: a link's block opens it
+  # through the backend, a button's runs on_click. The style's align
+  # places it in a vertical panel; a link is always underlined.
+  #
+  class WxLinkView
+
+    #
+    # Make the link in the panel; a click runs the block (in gloo).
+    #
+    def initialize( window_view, panel, settings, &on_click )
+      @window_view = window_view
+      @on_click = on_click
+      # A url wx can't follow: the block does it.
+      @wx = ::Wx::HyperlinkCtrl.new( panel.container, ::Wx::ID_ANY, text( settings ), ' ' )
+      @base_font = @wx.get_font
+      @base_colour = @wx.get_normal_colour
+      @base_hover = @wx.get_hover_colour
+      panel.add_item( @wx, settings, align: settings[ :style ][ :align ] )
+      backend = window_view.backend
+      @wx.evt_hyperlink( @wx.id ) { backend.run_gloo( &on_click ) }
+      update( settings, relayout: false )
+    end
+
+    #
+    # Click the link, as a person would.
+    #
+    def click
+      @window_view.backend.run_gloo( &@on_click )
+    end
+
+    #
+    # The link's settings changed while the window is open.
+    #
+    def update( settings, relayout: true )
+      @wx.set_label( text( settings ) )
+      @wx.enable( settings.fetch( :enabled, true ) )
+      style = settings[ :style ].merge( underline: true )
+      @wx.set_font( WxNames.font( style, @base_font ) )
+      colour = style[ :color ] ? WxNames.colour( @window_view.engine, style[ :color ] ) : nil
+      @wx.set_normal_colour( colour || @base_colour )
+      @wx.set_hover_colour( colour || @base_hover )
+      # Not shown as visited: it's the same link each time.
+      @wx.set_visited_colour( colour || @base_colour )
+      @wx.invalidate_best_size
+      @window_view.relayout if relayout
+    end
+
+
+    private
+
+    #
+    # The text shown: a button's label or a link's text.
+    #
+    def text( settings )
+      return settings[ :label ] || settings[ :text ]
     end
 
   end
@@ -520,7 +586,16 @@ module DesktopBackend
     # Add a button to the parent; a click runs the block (in gloo).
     #
     def add_button( parent, settings, &on_click )
+      return WxLinkView.new( self, parent, settings, &on_click ) if settings[ :look ] == 'link'
+
       return WxButtonView.new( self, parent, settings, &on_click )
+    end
+
+    #
+    # Add a link to the parent; a click runs the block (in gloo).
+    #
+    def add_link( parent, settings, &on_click )
+      return WxLinkView.new( self, parent, settings, &on_click )
     end
 
     #

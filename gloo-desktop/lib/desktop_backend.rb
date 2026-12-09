@@ -35,17 +35,21 @@
 #                    Quit, quit_chosen.
 #   choose( item )   Choose a menu item, as a person would.
 #   show_about( name ) A simple About box.
+#   open_url( url )  Open a web page in the browser. True if it opened.
 #
 # A window view answers:
 #   add_panel( parent, settings ), add_label( parent, settings ),
 #   add_button( parent, settings ) { on click },
-#   add_image( parent, settings ) { on click }
+#   add_image( parent, settings ) { on click },
+#   add_link( parent, settings ) { on click }
 #                    Add a control to the parent (a panel's view, or
 #                    nil for the window itself), with its settings (a
 #                    hash: see each control's view_settings); each
 #                    gives the control's view. A control's view answers
 #                    update( settings ) (its settings changed while the
-#                    window is open); a button's and an image's, click.
+#                    window is open); a button's, an image's and a
+#                    link's, click. A button with look :link shows as
+#                    a link.
 #   update( title: ) The window's title changed.
 #   show             Show it. The owner hears view_shown once it's on
 #                    screen.

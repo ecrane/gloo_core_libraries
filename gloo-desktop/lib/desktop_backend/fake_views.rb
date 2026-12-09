@@ -11,15 +11,16 @@
 module DesktopBackend
 
   #
-  # A control (a panel, label, button or image) in a fake window.
+  # A control (a panel, label, button, image or link) in a fake window.
   #
   class FakeControlView
 
     attr_reader :kind, :settings, :children, :updates
 
     #
-    # Set up the control: its kind (:panel, :label, :button, :image),
-    # its settings, and for a button or image, the block a click runs.
+    # Set up the control: its kind (:panel, :label, :button, :image,
+    # :link), its settings, and for a button, image or link, the block
+    # a click runs.
     #
     def initialize( kind, settings, &on_click )
       @kind = kind
@@ -106,6 +107,13 @@ module DesktopBackend
     #
     def add_image( parent, settings, &on_click )
       return add( parent, FakeControlView.new( :image, settings, &on_click ) )
+    end
+
+    #
+    # Add a link to the parent; a click runs the block.
+    #
+    def add_link( parent, settings, &on_click )
+      return add( parent, FakeControlView.new( :link, settings, &on_click ) )
     end
 
     #

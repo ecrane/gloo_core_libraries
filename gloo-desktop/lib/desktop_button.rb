@@ -2,7 +2,9 @@
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
 # A button: [button]. Clicked, it runs on_click. `tell greet to click`
-# clicks it from a script (or a test) the same way.
+# clicks it from a script (or a test) the same way. With look : link it
+# looks like a link (link colour, hand cursor) but is still a button:
+# it does something in the app. A link to the web is a [link].
 #
 
 class DesktopButton < Gloo::Core::Obj
@@ -14,6 +16,8 @@ class DesktopButton < Gloo::Core::Obj
   KEYWORD_SHORT = 'btn'.freeze
   LABEL = 'label'.freeze
   ON_CLICK = 'on_click'.freeze
+  LOOK = 'look'.freeze
+  LOOKS = %w[button link].freeze
 
   # The settings followed while the window is open.
   FOLLOWED = [ LABEL, ENABLED, DesktopStyle::STYLE ].freeze
@@ -41,6 +45,13 @@ class DesktopButton < Gloo::Core::Obj
   def label_value
     label = find_child_value( LABEL ).to_s
     return label.empty? ? name : label
+  end
+
+  #
+  # How the button looks: button (the default) or link.
+  #
+  def look_value
+    return choice_setting( LOOK, LOOKS, 'button' )
   end
 
 
@@ -128,6 +139,7 @@ class DesktopButton < Gloo::Core::Obj
   def view_settings
     return {
       label: label_value,
+      look: look_value,
       enabled: enabled?,
       style: DesktopStyle.for( @engine, self ),
       stretch: stretch?
@@ -156,9 +168,10 @@ class DesktopButton < Gloo::Core::Obj
       :description => 'A button in a window, in a panel\'s elements. Clicked, it runs on_click.',
       :children => [
         '{label} (string) — the text on the button. Blank means the button\'s name.',
+        '{look} (string) — button (the default), or link: shown as a link (link colour, hand cursor), still running on_click.',
         '{on_click} (script) — run when the button is clicked.',
         '{enabled} (boolean) — can it be clicked? Missing means yes.',
-        '{style} (alias) — a text style (see the label object).',
+        '{style} (alias) — a text style (see the label object). For a link-look button, its align places the link in a vertical panel.',
         '{stretch} (boolean) — take the leftover space in its panel.'
       ],
       :messages => [
@@ -171,12 +184,19 @@ class DesktopButton < Gloo::Core::Obj
         'Could not click {button}: it is disabled. (It, or a panel it is in, is disabled.)',
         'An error in on_click is reported with where it happened, and the window carries on.'
       ],
-      :notes => 'While the window is open, a change to label or enabled shows at once.',
+      :notes => 'While the window is open, a change to label or enabled shows at once; a change to look shows when the window next opens. ' \
+              'A button does something in the app; to go to a web page, use a link.',
       :examples => <<~EXAMPLES.strip
         greet [button] :
           label [string] : Say hello
           on_click [script] :
             show 'hello'
+
+        book [button] :
+          label [string] : Kairos Rule
+          look [string] : link
+          on_click [script] :
+            tell books.book to open ( book_path )
       EXAMPLES
     }
   end
