@@ -129,3 +129,40 @@ tests [can] :
         eval ^.w.title = 'New title'
         assert "expected the title to change"
         tell ^.d to stop
+
+    hide_any_control [test] :
+      description [string] : labels, buttons, images and links hide and show too
+      l [label] :
+      b [button] :
+      i [image] :
+      k [link] :
+      on_test [script] :
+        tell ^.l to hide
+        tell ^.b to hide
+        tell ^.i to hide
+        tell ^.k to hide
+        eval ^.l.visible = false
+        assert "expected hide to set a label's visible to false"
+        eval ^.k.visible = false
+        assert "expected hide to set a link's visible to false"
+        tell ^.b to show
+        eval ^.b.visible = true
+        assert "expected show to set a button's visible to true"
+
+    click_hidden_button [test] :
+      description [string] : clicking a hidden button is an error, and on_click doesn't run
+      expect_errors [bool] : true
+      clicks [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            b [button] :
+              on_click [script] :
+                put tests.controls.click_hidden_button.clicks + 1 into tests.controls.click_hidden_button.clicks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.b to hide
+        tell ^.w.content.elements.b to click
+        tell ^.d to stop

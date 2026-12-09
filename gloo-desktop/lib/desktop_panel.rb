@@ -47,7 +47,7 @@ class DesktopPanel < Gloo::Core::Obj
 
   # The settings followed while the window is open. The rest set up the
   # layout, so they're read when the window opens.
-  FOLLOWED = [ VISIBLE, ENABLED ].freeze
+  FOLLOWED = [ ENABLED ].freeze
 
   NOT_A_CONTROL_WARN = '%s is not a control, so it is not shown.'.freeze
 
@@ -63,13 +63,6 @@ class DesktopPanel < Gloo::Core::Obj
   #
   def self.short_typename
     return KEYWORD_SHORT
-  end
-
-  #
-  # Is the panel shown? Yes, unless visible is false.
-  #
-  def visible?
-    return find_child_value( VISIBLE ) != false
   end
 
   #
@@ -110,21 +103,7 @@ class DesktopPanel < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[hide show enable disable]
-  end
-
-  #
-  # Hide the panel and everything in it.
-  #
-  def msg_hide
-    put_setting VISIBLE, false
-  end
-
-  #
-  # Show the panel again.
-  #
-  def msg_show
-    put_setting VISIBLE, true
+    return super + CONTROL_MESSAGES + %w[enable disable]
   end
 
   #

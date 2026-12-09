@@ -235,6 +235,7 @@ module DesktopBackend
     #
     def update( settings, relayout: true )
       @settings = settings
+      @wx.show( settings.fetch( :visible, true ) )
       WxNames.apply_style( @window_view.engine, @wx, settings[ :style ], @base_font, @base_colour )
       rewrap
       @window_view.relayout if relayout
@@ -296,6 +297,7 @@ module DesktopBackend
     #
     def update( settings, relayout: true )
       @wx.set_label( settings[ :label ] )
+      @wx.show( settings.fetch( :visible, true ) )
       @wx.enable( settings[ :enabled ] )
       WxNames.apply_style( @window_view.engine, @wx, settings[ :style ], @base_font, @base_colour )
       @window_view.relayout if relayout
@@ -341,6 +343,7 @@ module DesktopBackend
     #
     def update( settings, relayout: true )
       @wx.set_label( text( settings ) )
+      @wx.show( settings.fetch( :visible, true ) )
       @wx.enable( settings.fetch( :enabled, true ) )
       style = settings[ :style ].merge( underline: true )
       @wx.set_font( WxNames.font( style, @base_font ) )
@@ -395,6 +398,7 @@ module DesktopBackend
     #
     def update( settings, relayout: true )
       @clickable = settings[ :clickable ]
+      @wx.show( settings.fetch( :visible, true ) )
       @wx.set_cursor( @clickable ? ::Wx::Cursor.new( ::Wx::StockCursor::CURSOR_HAND ) : ::Wx::NULL_CURSOR )
       return unless relayout
 

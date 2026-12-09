@@ -2,13 +2,18 @@
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
 # What every control in a window shares ([panel], [label], [button],
-# [image], [link]). Included in the control's class, which defines:
+# [image], [link]): being shown or hidden (visible, tell … to hide /
+# show), enabled, stretch. Included in the control's class, which
+# defines:
 #   make_view( window_view, parent )  add itself to the window's view
 #   view_settings                     its settings, as the backend
 #                                     wants them
 #   FOLLOWED                          the settings it follows while its
-#                                     window is open
+#                                     window is open (visible is
+#                                     always followed)
 #
+# Its view_settings include visible: (see visible?), and its messages
+# include hide and show (CONTROL_MESSAGES).
 # A control builds its view when its window opens and forgets it when
 # the window closes. While the window is open, a change to one of its
 # own followed settings (put into a label's text, an image's path)
@@ -22,6 +27,11 @@ module DesktopControl
   ENABLED = 'enabled'.freeze
   VISIBLE = 'visible'.freeze
 
+  # The messages every control receives.
+  CONTROL_MESSAGES = %w[hide show].freeze
+
+  HIDDEN_ERR = 'Could not click %s: it is hidden.'.freeze
+
   #
   # The control's view in the backend, while its window is open.
   #
@@ -32,6 +42,42 @@ module DesktopControl
   #
   def stretch?
     return find_child_value( STRETCH ) == true
+  end
+
+  #
+  # Is the control shown? Yes, unless visible is false.
+  #
+  def visible?
+    return find_child_value( VISIBLE ) != false
+  end
+
+  #
+  # Is the control on screen as far as gloo knows: it and every panel
+  # it's in are visible? A hidden panel hides what's in it.
+  #
+  def shown?
+    o = self
+    while o
+      return false if o.is_a?( DesktopControl ) && !o.visible?
+
+      o = o.parent
+    end
+    return true
+  end
+
+  #
+  # Hide the control (sets visible). A hidden control takes no space;
+  # a hidden panel hides everything in it.
+  #
+  def msg_hide
+    put_setting VISIBLE, false
+  end
+
+  #
+  # Show the control again.
+  #
+  def msg_show
+    put_setting VISIBLE, true
   end
 
   #
@@ -63,7 +109,8 @@ module DesktopControl
   # update the view, if it's a setting the control follows.
   #
   def setting_changed( name )
-    return unless @view && self.class::FOLLOWED.include?( name )
+    return unless @view
+    return unless name == VISIBLE || self.class::FOLLOWED.include?( name )
 
     @view.update( view_settings )
   end

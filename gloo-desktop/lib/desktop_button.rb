@@ -85,7 +85,7 @@ class DesktopButton < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[click enable disable]
+    return super + CONTROL_MESSAGES + %w[click enable disable]
   end
 
   #
@@ -95,6 +95,7 @@ class DesktopButton < Gloo::Core::Obj
   #
   def msg_click
     return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return @engine.err( format( HIDDEN_ERR, pn ) ) unless shown?
     return @engine.err( format( DISABLED_ERR, pn ) ) unless enabled? && panels_enabled?
 
     @view.click
@@ -142,6 +143,7 @@ class DesktopButton < Gloo::Core::Obj
       look: look_value,
       enabled: enabled?,
       style: DesktopStyle.for( @engine, self ),
+      visible: visible?,
       stretch: stretch?
     }
   end
@@ -172,14 +174,18 @@ class DesktopButton < Gloo::Core::Obj
         '{on_click} (script) — run when the button is clicked.',
         '{enabled} (boolean) — can it be clicked? Missing means yes.',
         '{style} (alias) — a text style (see the label object). For a link-look button, its align places the link in a vertical panel.',
+        '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'
       ],
       :messages => [
+        'hide — Hide it (sets visible).',
+        'show — Show it again.',
         'click — Click the button, as a person would: on_click runs. For tests and scripts.',
         'disable — Disable the button, so it can\'t be clicked (sets enabled).',
         'enable — Enable it again.'
       ],
       :errors => [
+        'Could not click {button}: it is hidden. (It, or a panel it is in, is hidden.)',
         "Could not click {button}: its window isn't open.",
         'Could not click {button}: it is disabled. (It, or a panel it is in, is disabled.)',
         'An error in on_click is reported with where it happened, and the window carries on.'

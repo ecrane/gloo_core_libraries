@@ -83,7 +83,7 @@ class DesktopImage < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[click]
+    return super + CONTROL_MESSAGES + %w[click]
   end
 
   #
@@ -92,6 +92,7 @@ class DesktopImage < Gloo::Core::Obj
   #
   def msg_click
     return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return @engine.err( format( HIDDEN_ERR, pn ) ) unless shown?
 
     @view.click
   end
@@ -142,6 +143,7 @@ class DesktopImage < Gloo::Core::Obj
       height: side( HEIGHT ),
       fit: choice_setting( FIT, FITS, CONTAIN ),
       clickable: clickable?,
+      visible: visible?,
       stretch: stretch?
     }
   end
@@ -172,12 +174,16 @@ class DesktopImage < Gloo::Core::Obj
         '{height} (integer) — the box\'s height in pixels. Leave one side out to keep the picture\'s shape; both, for its own size.',
         '{fit} (string) — contain (the whole picture, with space around it), cover (fills the box, cropped) or stretch (fills the box, distorted). Missing means contain.',
         '{on_click} (script) — run when the image is clicked.',
+        '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'
       ],
       :messages => [
+        'hide — Hide it (sets visible).',
+        'show — Show it again.',
         'click — Click the image, as a person would: on_click runs. For tests and scripts.'
       ],
       :errors => [
+        'Could not click {image}: it is hidden. (It, or a panel it is in, is hidden.)',
         "Could not click {image}: its window isn't open.",
         "A warning for a file that isn't there (Could not show {image}: File '{path}' was not found.); the box stays empty."
       ],

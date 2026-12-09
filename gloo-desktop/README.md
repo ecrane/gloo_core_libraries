@@ -58,7 +58,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 - `menu_item` (shortcut `mitem`) — runs `do` when chosen, or by its `shortcut`
 - `divider` — a line between items
 
-Any control can `stretch` to take its panel's leftover space. Labels, buttons and links take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
+Any control can `stretch` to take its panel's leftover space, and be hidden and shown again (`tell … to hide` / `show`, or `put` into its `visible`); a hidden control takes no space, and a hidden panel hides everything in it. Labels, buttons and links take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
 
 ```gloo
 styles [can] :

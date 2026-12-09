@@ -59,6 +59,18 @@ class DesktopLabel < Gloo::Core::Obj
 
 
   # ---------------------------------------------------------------------
+  #    Messages
+  # ---------------------------------------------------------------------
+
+  #
+  # Get a list of message names that this object receives.
+  #
+  def self.messages
+    return super + CONTROL_MESSAGES
+  end
+
+
+  # ---------------------------------------------------------------------
   #    The view
   # ---------------------------------------------------------------------
 
@@ -70,6 +82,7 @@ class DesktopLabel < Gloo::Core::Obj
       text: text_value,
       wrap: find_child_value( WRAP ) == true,
       style: DesktopStyle.for( @engine, self ),
+      visible: visible?,
       stretch: stretch?
     }
   end
@@ -98,13 +111,18 @@ class DesktopLabel < Gloo::Core::Obj
         '{text} (string) — the text shown.',
         '{wrap} (boolean) — wrap long text onto more lines, to fit the window\'s width. Missing means one line.',
         '{style} (alias) — a text style: a container with size, weight, italic, underline, color and align (see Notes).',
+        '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'
+      ],
+      :messages => [
+        'hide — Hide the label (sets visible).',
+        'show — Show it again.'
       ],
       :notes => 'A text style is a plain container, usually in the app\'s styles file, that labels and buttons point to with style [alias]. ' \
                 'Its children: size (points), weight (light, normal, medium, semibold, bold, heavy), italic, underline, ' \
                 'color (a name like gray or dark blue, or #rrggbb), align (left, center, right: the text within the label). ' \
                 'Leave a setting out for normal system text. ' \
-                'While the window is open, a change to text or wrap shows at once; a change inside the style shows when the window next opens.',
+                'While the window is open, a change to text, wrap or visible shows at once; a change inside the style shows when the window next opens.',
       :examples => <<~EXAMPLES.strip
         styles [can] :
           title [can] :

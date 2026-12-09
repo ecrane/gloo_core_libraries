@@ -89,7 +89,7 @@ class DesktopLink < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[click]
+    return super + CONTROL_MESSAGES + %w[click]
   end
 
   #
@@ -98,6 +98,7 @@ class DesktopLink < Gloo::Core::Obj
   #
   def msg_click
     return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return @engine.err( format( HIDDEN_ERR, pn ) ) unless shown?
 
     @view.click
   end
@@ -129,6 +130,7 @@ class DesktopLink < Gloo::Core::Obj
       text: text_value,
       url: url_value,
       style: DesktopStyle.for( @engine, self ),
+      visible: visible?,
       stretch: stretch?
     }
   end
@@ -157,12 +159,16 @@ class DesktopLink < Gloo::Core::Obj
         '{text} (string) — what\'s shown. Blank shows the url.',
         '{url} (string) — the page to open.',
         '{style} (alias) — a text style (see the label object). Its align places the link in a vertical panel.',
+        '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'
       ],
       :messages => [
+        'hide — Hide it (sets visible).',
+        'show — Show it again.',
         'click — Click the link, as a person would: the browser opens its url.'
       ],
       :errors => [
+        'Could not click {link}: it is hidden. (It, or a panel it is in, is hidden.)',
         "Could not click {link}: its window isn't open.",
         'Could not open {link}: it has no url.',
         "Could not open {link}: the browser didn't open '{url}'."
