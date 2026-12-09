@@ -147,6 +147,19 @@ module DesktopBackend
     end
 
     #
+    # Does a panel inside this one fill it across, so the inner panel's
+    # own alignment has room to show? Yes if it's aligned away from the
+    # start: across a vertical panel, its align isn't left; across a
+    # horizontal one, its valign isn't top. (A label aligned by its
+    # style fills across the same way.)
+    #
+    def fill_across?( settings )
+      return settings[ :align ] != 'left' if @vertical
+
+      return settings[ :valign ] != 'top'
+    end
+
+    #
     # The panel's settings changed while the window is open: shown or
     # hidden, enabled or disabled.
     #
@@ -565,7 +578,7 @@ module DesktopBackend
     def add_panel( parent, settings )
       if parent
         panel = WxPanelView.new( self, parent.container, settings, parent.indent )
-        parent.add_item( panel.wx, settings )
+        parent.add_item( panel.wx, settings, expand: parent.fill_across?( settings ) )
       else
         panel = WxPanelView.new( self, @frame, settings, 0 )
       end
