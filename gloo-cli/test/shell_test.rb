@@ -198,6 +198,20 @@ class ShellTest < BaseEngineTest
     assert_equal [ true ], stopped
   end
 
+  #
+  # quit in a script the shell runs (here, on_unknown_command) ends the
+  # shell and quits: the next line is never read (gloo 7.6).
+  #
+  def test_quit_in_a_script_ends_the_shell
+    sh = create_shell
+    @engine.factory.create_script( 'on_unknown_command', 'quit', sh )
+    answers = [ 'no_such_command', 'never_read' ]
+    with_readline( answers ) { sh.msg_start }
+    assert_equal [ 'never_read' ], answers
+    refute @engine.running
+    refute @engine.app_running?
+  end
+
   private
 
   #
@@ -205,6 +219,21 @@ class ShellTest < BaseEngineTest
   #
   def script_mode
     @engine.define_singleton_method( :mode ) { Gloo::App::Mode::SCRIPT }
+  end
+
+
+  #
+  # Run the block with Readline answering each of the answers in turn
+  # (nil, as Ctrl-D, when they run out).
+  #
+  def with_readline( answers )
+    rl = Readline.singleton_class
+    rl.alias_method( :__readline, :readline )
+    rl.define_method( :readline ) { |*| answers.shift }
+    yield
+  ensure
+    rl.alias_method( :readline, :__readline )
+    rl.send( :remove_method, :__readline )
   end
 
 end
