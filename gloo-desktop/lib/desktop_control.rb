@@ -120,16 +120,15 @@ module DesktopControl
 
   #
   # Set a boolean setting (enabled, visible) from a message, adding the
-  # child if it isn't there, and update the view.
+  # child if it isn't there. Either way the change is announced (a new
+  # child already in its place, gloo 7.6), so an open control follows it.
   #
   def put_setting( name, value )
     child = find_child( name )
     if child
-      # Announced, so an open control follows it.
       child.set_value( value )
     else
       @engine.factory.create_bool( name, value, self )
-      setting_changed( name )
     end
   end
 

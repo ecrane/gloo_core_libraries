@@ -360,6 +360,40 @@ class DesktopAppTest < BaseEngineTest
     assert_equal 'interpreter', @engine.running_app.kind
   end
 
+  def test_quit_while_the_loop_runs_ends_it_and_gloo_quits
+    # As in an event script (on_last_window, a button's on_click) or at
+    # the debugging prompt (gloo 7.6).
+    d = create_desktop
+    in_mode Gloo::App::Mode::APP
+    stopped_while_running = nil
+    backend = BlockingBackend.new do
+      run_cmd 'quit'
+      # wx's loop would end now; the stand-in notes whether it was asked.
+      stopped_while_running = backend.stops.positive?
+    end
+    start_with( backend )
+    assert stopped_while_running
+    refute d.running_app?
+    refute @engine.running
+  end
+
+  def test_quit_means_quit_when_started_from_the_prompt
+    # tell … to stop goes back to the gloo prompt; quit doesn't.
+    d = create_desktop
+    in_mode Gloo::App::Mode::APP
+    typed_at_prompt
+    stopped_while_running = nil
+    backend = BlockingBackend.new do
+      run_cmd 'quit'
+      # wx's loop would end now; the stand-in notes whether it was asked.
+      stopped_while_running = backend.stops.positive?
+    end
+    start_with( backend )
+    assert stopped_while_running
+    refute d.running_app?
+    refute @engine.running
+  end
+
 
   # ---------------------------------------------------------------------
   #    The heartbeat
