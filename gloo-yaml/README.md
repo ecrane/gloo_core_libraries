@@ -12,7 +12,7 @@ Load this library in a gloo script:
 
 ## Objects
 
-- `yaml` (shortcut `yml`) — a YAML file object, holding a path to a YAML file and its parsed data
+- `yaml` (shortcut `yml`) — a YAML file object, holding a path to a YAML file. `load` and `save` match the children of a container to the file's keys: a container child for a nested block, an `[array]` child for a list. Only the children you declare are loaded, and `save` keeps the rest of the file as it was, value types included.
 
 ## Full Reference
 

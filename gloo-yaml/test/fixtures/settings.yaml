@@ -1,0 +1,7 @@
+name: My App
+server:
+  host: localhost
+  port: 8080
+hosts:
+- alpha
+- beta

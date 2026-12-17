@@ -61,19 +61,7 @@ class YamlObj < Gloo::Core::Obj
     data = read_yaml_file( path )
     return @engine.heap.it.set_to( false ) unless data
 
-    container.children.each do |child|
-      key = child.name
-      next unless data.key?( key )
-
-      # Nested data is planned for an upcoming release; until then a
-      # nested block or list is skipped, not loaded as Ruby's text for it.
-      if nested?( data[ key ] )
-        warn_nested( key )
-        next
-      end
-
-      child.set_value scalar_text( data[ key ] )
-    end
+    data_tree.fill( container, data, existing: true )
     @engine.heap.it.set_to true
   end
 
@@ -97,18 +85,7 @@ class YamlObj < Gloo::Core::Obj
       return unless data
     end
 
-    container.children.each do |child|
-      key = child.name
-
-      # Nested data is planned for an upcoming release; until then a
-      # nested block or list in the file is left as it is.
-      if nested?( data[ key ] )
-        warn_nested( key )
-        next
-      end
-
-      data[ key ] = child.value
-    end
+    data = data_tree.data_of( container, data, existing: true )
 
     file_op( 'write', path ) { File.write( path, data.to_yaml ) }
   end
@@ -119,6 +96,15 @@ class YamlObj < Gloo::Core::Obj
   # ---------------------------------------------------------------------
 
   private
+
+  #
+  # The converter between YAML data and the container: plain values
+  # as text (as gloo-yaml has always read them), only the children
+  # the container already has.
+  #
+  def data_tree
+    return Gloo::Convert::DataTree.new( @engine, items: :string )
+  end
 
   #
   # Resolve the container named by the first param. Reports a syntax
@@ -193,31 +179,6 @@ class YamlObj < Gloo::Core::Obj
     return nil
   end
 
-  #
-  # Is the value a nested block or a list (not yet supported)?
-  #
-  def nested?( val )
-    return val.is_a?( Hash ) || val.is_a?( Array )
-  end
-
-  #
-  # Warn that a nested block or list was left unchanged.
-  #
-  def warn_nested( key )
-    @engine.warn "YAML key '#{key}' is a nested block or list, which isn't supported yet; it was left unchanged."
-  end
-
-  #
-  # The text for a simple YAML value. YAML reads a time with no zone
-  # as UTC, so times are shown in UTC rather than converted to local
-  # time (the same as gloo-md's md_doc).
-  #
-  def scalar_text( val )
-    return val.utc.strftime( '%Y-%m-%d %H:%M:%S UTC' ) if val.is_a?( Time )
-
-    return val.to_s
-  end
-
   # ---------------------------------------------------------------------
   #    Object Documentation
   # ---------------------------------------------------------------------
@@ -233,27 +194,31 @@ class YamlObj < Gloo::Core::Obj
         'file (as its own value) and supports loading and saving ' \
         'named fields via a container object.',
       :messages => [
-        'load ({container.path}) — Load fields from the YAML file into the given container. Children of the container are matched by name to YAML keys; dates and times load as text. A parameter is required. It is true when the file was loaded, false if it could not be.',
-        'save ({container.path}) — Save fields from the given container into the YAML file, matching container children by name to YAML keys. Creates the file if it does not exist; keys with no matching child are kept. A parameter is required.'
+        'load ({container.path}) — Load fields from the YAML file into the given container. Children of the container are matched by name to YAML keys, and only the children it has are loaded: a container child loads a nested block the same way, and an array child loads a list (its items are replaced). Values load as text, dates and times too. A parameter is required. It is true when the file was loaded, false if it could not be.',
+        'save ({container.path}) — Save fields from the given container into the YAML file, matching container children by name to YAML keys, nested blocks and lists too. Creates the file if it does not exist; keys with no matching child are kept, in their place, and a value keeps its type in the file (a number stays a number, a date a date) while its text still fits that type. A parameter is required.'
       ],
       :notes => 'Errors: no container (a syntax error), a container ' \
         'that does not exist, an empty path, a file that does not ' \
         'exist or cannot be read or written, and YAML that is not ' \
         'valid or is not key: value pairs. load puts false in it on ' \
         'an error; save does not overwrite a file it could not read. ' \
-        'Nested blocks and lists are not supported yet (planned for ' \
-        'an upcoming release): load skips them with a warning, and ' \
-        'save leaves them in the file as they are.',
+        'A child whose shape does not match the file (a plain child ' \
+        'for a block or list, or a container or array for a plain ' \
+        'value) is warned about and left as it is, on load and on save.',
       :examples => <<~EXAMPLES.strip
         settings [can] :
           path [yaml] : ~/.my_app/settings.yml
           data [can] :
             name [string] :
             theme [string] :
+            server [can] :
+              host [string] :
+            recent [array] :
           on_load [script] :
-            tell path to load (data)
-            put 'dark' into data.theme
-            tell path to save (data)
+            tell settings.path to load (settings.data)
+            put 'dark' into settings.data.theme
+            tell settings.data.recent to add ('notes.md')
+            tell settings.path to save (settings.data)
       EXAMPLES
     }
   end

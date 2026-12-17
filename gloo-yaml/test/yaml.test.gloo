@@ -185,3 +185,22 @@ test [can] :
         eval ^^.err_fired = true
         assert "expected a failed save to fire on_error"
 
+
+    load_nested_blocks_and_lists [test] :
+      description [string] : a container child loads from a block, an array child from a list
+      on_test [script] :
+        create test.yaml.cfg11 as yaml
+        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/settings.yaml' into ^^.cfg11
+        create test.yaml.st as can
+        create test.yaml.st.server as can
+        create test.yaml.st.server.host as string
+        create test.yaml.st.hosts as array
+        tell test.yaml.cfg11 to load (test.yaml.st)
+
+        eval test.yaml.st.server.host = 'localhost'
+        assert "expected the nested host"
+        tell test.yaml.st.hosts to join ( ',' )
+        eval it = 'alpha,beta'
+        assert "expected the list as an array"
+        tell test.yaml.st.server to child_exists ( 'port' )
+        refute "expected only the children that were declared"

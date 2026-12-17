@@ -26,9 +26,10 @@ Gem::Specification.new do |spec|
   spec.require_paths = ['lib']
 
   #
-  # Uses gloo 7.0's NotFound wording, syntax errors and warnings
+  # Uses gloo 7.6's shared converter (Gloo::Convert::DataTree) and
+  # array type for nested blocks and lists
   #
-  spec.add_dependency 'gloo', '>= 7.0'
+  spec.add_dependency 'gloo', '>= 7.6'
 
   #
   # Development Dependencies

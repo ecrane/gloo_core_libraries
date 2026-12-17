@@ -167,9 +167,10 @@ class YamlObjTest < BaseEngineTest
   end
 
   #
-  # A nested block is skipped with a warning; the child is unchanged.
+  # A plain child for a nested block doesn't match its shape: it's
+  # warned about and left unchanged.
   #
-  def test_load_skips_a_nested_block_with_a_warning
+  def test_load_warns_about_a_plain_child_for_a_nested_block
     with_yaml_file( "server:\n  host: x\ntitle: T\n" ) do |y, _|
       data = create_container( 'data12', 'server', 'title' )
       data.find_child( 'server' ).set_value( 'unchanged' )
@@ -184,9 +185,10 @@ class YamlObjTest < BaseEngineTest
   end
 
   #
-  # save leaves a nested block or list in the file as it is.
+  # save leaves a nested block or list in the file as it is when its
+  # child is a plain value (shapes that don't match).
   #
-  def test_save_leaves_a_nested_block_and_a_list_untouched
+  def test_save_leaves_a_block_and_a_list_for_plain_children
     with_yaml_file( "server:\n  host: x\ntags:\n- a\n- b\ntitle: T\n" ) do |y, path|
       data = create_container( 'data13', 'server', 'tags', 'title' )
       data.find_child( 'title' ).set_value( 'Changed' )
@@ -347,6 +349,153 @@ class YamlObjTest < BaseEngineTest
 
       assert_equal 'changed', YAML.load_file( path )[ 'state' ]
     end
+  end
+
+
+  # ---------------------------------------------------------------------
+  #    Nested blocks, lists and value types (gloo 7.6)
+  # ---------------------------------------------------------------------
+
+  SETTINGS = <<~YAML
+    name: My App
+    server:
+      host: localhost
+      port: 8080
+      secure: true
+    hosts:
+    - alpha
+    - beta
+    people:
+    - name: Ann
+      age: 41
+    - name: Bo
+    started: 2026-10-01
+    other: kept
+  YAML
+
+  #
+  # A container child fills from a block, recursively, only the
+  # children it has; an array child is replaced from a list.
+  #
+  def test_load_nested_blocks_and_lists
+    with_yaml_file( SETTINGS ) do |_y, _|
+      data = settings_container
+      capture_io { run_cmd 'tell y to load (st)' }
+
+      assert_equal 'My App', at( 'st.name' ).value
+      assert_equal 'localhost', at( 'st.server.host' ).value
+      assert_equal 8080, at( 'st.server.port' ).value
+      assert_nil at( 'st.server.secure' )
+      assert_equal %w[alpha beta], at( 'st.hosts' ).children.map( &:value )
+      assert_equal 'string', at( 'st.hosts.0' ).type_display
+      assert_equal 'Bo', at( 'st.people.1.name' ).value
+      assert_equal '41', at( 'st.people.0.age' ).value
+      assert_nil data.find_child( 'other' )
+      assert_equal 0, @engine.log.warning_count
+    end
+  end
+
+  #
+  # A container or array child for a plain value is warned about and
+  # left unchanged.
+  #
+  def test_load_warns_about_a_container_for_a_plain_value
+    with_yaml_file( "server: flat\nhosts: one\n" ) do |_y, _|
+      run_cmd 'create st as can'
+      run_cmd 'create st.server as can'
+      run_cmd 'create st.hosts as array'
+      @engine.log.reset_counts
+      capture_io { run_cmd 'tell y to load (st)' }
+      assert_equal 2, @engine.log.warning_count
+      assert_equal 0, at( 'st.hosts' ).child_count
+    end
+  end
+
+  #
+  # Load, change a little, save: only what changed changes; types,
+  # other keys and their order are kept.
+  #
+  def test_save_merges_nested_and_keeps_types
+    with_yaml_file( SETTINGS ) do |_y, path|
+      settings_container
+      capture_io { run_cmd 'tell y to load (st)' }
+      run_cmd "put 'example.com' into st.server.host"
+      run_cmd "tell st.hosts to add ('gamma')"
+      capture_io { run_cmd 'tell y to save (st)' }
+
+      saved = YAML.load_file( path, permitted_classes: [ Date ] )
+      expected = YAML.safe_load( SETTINGS, permitted_classes: [ Date ] )
+      expected[ 'server' ][ 'host' ] = 'example.com'
+      expected[ 'hosts' ] << 'gamma'
+      assert_equal expected, saved
+      assert_equal expected.keys, saved.keys
+    end
+  end
+
+  #
+  # A string child holding a number or date doesn't come back quoted.
+  #
+  def test_save_keeps_a_value_type_for_a_string_child
+    with_yaml_file( "port: 8080\nstarted: 2026-10-01\nsecure: true\n" ) do |_y, path|
+      create_container( 'st', 'port', 'started', 'secure' )
+      capture_io { run_cmd 'tell y to load (st)' }
+      run_cmd "put '9090' into st.port"
+      capture_io { run_cmd 'tell y to save (st)' }
+      text = File.read( path )
+      assert_includes text, "port: 9090\n"
+      assert_includes text, "started: 2026-10-01\n"
+      assert_includes text, "secure: true\n"
+    end
+  end
+
+  #
+  # An unchanged load and save leaves the data as it was.
+  #
+  def test_unchanged_load_and_save_keeps_the_data
+    with_yaml_file( SETTINGS ) do |_y, path|
+      settings_container
+      capture_io { run_cmd 'tell y to load (st)' }
+      capture_io { run_cmd 'tell y to save (st)' }
+      assert_equal YAML.safe_load( SETTINGS, permitted_classes: [ Date ] ),
+                   YAML.load_file( path, permitted_classes: [ Date ] )
+    end
+  end
+
+  #
+  # New nested children and arrays are written as blocks and lists.
+  #
+  def test_save_writes_new_blocks_and_lists
+    with_yaml_file( "name: x\n" ) do |_y, path|
+      run_cmd 'create st as can'
+      run_cmd 'create st.db as can'
+      run_cmd "create st.db.host as string : 'h'"
+      run_cmd 'create st.tags as array'
+      run_cmd "tell st.tags to add ('a')"
+      capture_io { run_cmd 'tell y to save (st)' }
+      assert_equal( { 'name' => 'x', 'db' => { 'host' => 'h' }, 'tags' => [ 'a' ] }, YAML.load_file( path ) )
+    end
+  end
+
+  private
+
+  #
+  # st: a container shaped for SETTINGS (no secure, no other).
+  #
+  def settings_container
+    run_cmd 'create st as can'
+    run_cmd 'create st.name as string'
+    run_cmd 'create st.server as can'
+    run_cmd 'create st.server.host as string'
+    run_cmd 'create st.server.port as int'
+    run_cmd 'create st.hosts as array'
+    run_cmd 'create st.people as array'
+    run_cmd 'create st.started as string'
+    @engine.log.reset_counts
+    return at( 'st' )
+  end
+
+  def at( path )
+    return Gloo::Core::Pn.new( @engine, path ).resolve
   end
 
 end
