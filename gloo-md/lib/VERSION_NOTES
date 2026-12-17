@@ -1,3 +1,7 @@
+1.7 - 2026.12.17
+ - Update for nested values.
+
+
 1.6 - 2026.12.01
  - Updates to support gloo 7.4 and the ruby 4 update
 
