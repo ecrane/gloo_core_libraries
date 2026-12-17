@@ -238,7 +238,7 @@ class MdDocTest < BaseEngineTest
     end
   end
 
-  def test_write_preserves_complex_frontmatter_values_not_represented_as_children
+  def test_write_keeps_an_unchanged_list
     Dir.mktmpdir do |dir|
       path = File.join( dir, 'with_array.md' )
       File.write( path, "---\ntitle: Has Array\ntags:\n  - one\n  - two\n---\nBody text.\n" )
@@ -247,9 +247,8 @@ class MdDocTest < BaseEngineTest
       d.find_child( 'path' ).set_value( path )
       d.msg_read
 
-      # Change the scalar title, then write back - the array-valued
-      # 'tags' key was never turned into a child, so msg_write must
-      # re-read the file to preserve it rather than dropping it.
+      # Change the title, then write back: the tags list, read as an
+      # array and not changed, is written as it was.
       fm = d.find_child( 'frontmatter' )
       fm.find_child( 'title' ).set_value( 'Changed Title' )
       d.msg_write
@@ -395,6 +394,123 @@ class MdDocTest < BaseEngineTest
     content = write_changed( 'date' => 'soon', 'count' => '3 # note' )
     assert_includes content, "date: soon\n"
     assert_includes content, "count: '3 # note'"
+  end
+
+
+  # ---------------------------------------------------------------------
+  #    Lists and nested blocks (gloo 7.6)
+  # ---------------------------------------------------------------------
+
+  BOOK = <<~MD
+    ---
+    title: Secure Coding
+    author:
+      - "[[Mark G. Graff]]"
+      - "[[Kenneth R. van Wyk]]"
+    tags: []
+    year: 2003
+    editions:
+      - year: 2003
+        pages: 224
+      - year: 2009
+    series:
+      name: O'Reilly
+      added: 2026-10-01
+    ratings:
+      - 4
+      - 2026-10-01
+      - true
+    ---
+    Body.
+  MD
+
+  #
+  # Read a book file, change it with the block, write, and return the
+  # written frontmatter (and the doc).
+  #
+  def book( text = BOOK )
+    Dir.mktmpdir do |dir|
+      path = File.join( dir, 'book.md' )
+      File.write( path, text )
+      d = create_doc
+      d.find_child( 'path' ).set_value( path )
+      d.msg_read
+      yield d.find_child( 'frontmatter' ) if block_given?
+      d.msg_write
+      written = File.read( path )
+      return YAML.safe_load( written[ /\A---\n(.*?\n)---/m, 1 ], permitted_classes: [ Date, Time ] ), written
+    end
+  end
+
+  def at( path )
+    return Gloo::Core::Pn.new( @engine, path ).resolve
+  end
+
+  def test_read_a_list_as_an_array
+    book do |fm|
+      author = fm.find_child( 'author' )
+      assert_equal 'array', author.type_display
+      assert_equal [ '[[Mark G. Graff]]', '[[Kenneth R. van Wyk]]' ], author.children.map( &:value )
+      assert_equal 'string', author.children.first.type_display
+    end
+  end
+
+  def test_read_an_empty_list_as_an_empty_array
+    book do |fm|
+      assert_equal 'array', fm.find_child( 'tags' ).type_display
+      assert_equal 0, fm.find_child( 'tags' ).child_count
+    end
+  end
+
+  def test_read_a_list_of_blocks_and_a_nested_block
+    book do
+      assert_equal 'container', at( 'd.frontmatter.editions.0' ).type_display
+      assert_equal '224', at( 'd.frontmatter.editions.0.pages' ).value
+      assert_equal '2009', at( 'd.frontmatter.editions.-1.year' ).value
+      assert_equal 'container', at( 'd.frontmatter.series' ).type_display
+      assert_equal '2026-10-01', at( 'd.frontmatter.series.added' ).value
+    end
+  end
+
+  def test_unchanged_read_and_write_keeps_everything
+    data, = book
+    assert_equal YAML.safe_load( BOOK[ /\A---\n(.*?\n)---/m, 1 ], permitted_classes: [ Date ] ), data
+  end
+
+  def test_a_changed_scalar_keeps_the_lists
+    data, = book { |fm| fm.find_child( 'title' ).set_value( 'Changed' ) }
+    assert_equal 'Changed', data[ 'title' ]
+    assert_equal [ '[[Mark G. Graff]]', '[[Kenneth R. van Wyk]]' ], data[ 'author' ]
+    assert_equal [], data[ 'tags' ]
+  end
+
+  def test_an_edited_list_is_written_back
+    data, = book do
+      @engine.parser.parse_immediate( "tell d.frontmatter.author to add ('[[Someone]]')" ).run
+      @engine.parser.parse_immediate( "tell d.frontmatter.tags to add ('security')" ).run
+      @engine.parser.parse_immediate( "put '2027' into d.frontmatter.editions.1.year" ).run
+      @engine.parser.parse_immediate( "put 'Pearson' into d.frontmatter.series.name" ).run
+    end
+    assert_equal '[[Someone]]', data[ 'author' ].last
+    assert_equal 3, data[ 'author' ].size
+    assert_equal [ 'security' ], data[ 'tags' ]
+    assert_equal 2027, data[ 'editions' ][ 1 ][ 'year' ]
+    assert_equal( { 'name' => 'Pearson', 'added' => Date.new( 2026, 10, 1 ) }, data[ 'series' ] )
+  end
+
+  def test_types_are_kept_inside_lists
+    data, = book do
+      @engine.parser.parse_immediate( "put '5' into d.frontmatter.ratings.0" ).run
+      @engine.parser.parse_immediate( "put '2026-11-02' into d.frontmatter.ratings.1" ).run
+      @engine.parser.parse_immediate( "put 'false' into d.frontmatter.ratings.2" ).run
+    end
+    assert_equal [ 5, Date.new( 2026, 11, 2 ), false ], data[ 'ratings' ]
+    assert_equal 224, data[ 'editions' ][ 0 ][ 'pages' ]
+  end
+
+  def test_a_time_inside_a_list_is_written_in_utc
+    _, written = book( "---\nseen:\n  - 2026-10-01 09:30:00\n---\nBody.\n" )
+    assert_includes written, "- 2026-10-01 09:30:00\n"
   end
 
 end

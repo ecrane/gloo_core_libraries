@@ -36,9 +36,10 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'redcarpet', '~> 3.6.0'
 
   #
-  # Uses gloo 7.0's NotFound wording and warnings
+  # Uses gloo 7.6's shared converter (Gloo::Convert::DataTree) and
+  # array type for frontmatter lists and nested blocks
   #
-  spec.add_dependency 'gloo', '>= 7.0'
+  spec.add_dependency 'gloo', '>= 7.6'
 
   #
   # Development Dependencies

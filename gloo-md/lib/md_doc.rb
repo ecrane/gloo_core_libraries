@@ -80,9 +80,9 @@ class MdDoc < Gloo::Core::Obj
 
   #
   # Read the file at path, parse frontmatter and body, populate children.
-  # Only scalar frontmatter values (including dates and times) become gloo
-  # string children; complex values (arrays, nested hashes) are skipped —
-  # they are preserved on write by re-reading the file.
+  # Plain frontmatter values (dates and times too) become string
+  # children, a list an array and a nested block a container,
+  # recursively (Gloo::Convert::DataTree).
   # It is true when the file was read, false if it couldn't be.
   #
   def msg_read
@@ -98,13 +98,7 @@ class MdDoc < Gloo::Core::Obj
     fm_can = find_child FRONTMATTER
     # Start from the file's keys only, not ones left from an earlier read.
     fm_can&.delete_children
-    if fm_can
-      fm_hash.each do |key, val|
-        next unless scalar?( val )
-        child = fm_can.find_add_child( key.to_s, 'string' )
-        child.set_value scalar_text( val )
-      end
-    end
+    data_tree.fill( fm_can, fm_hash ) if fm_can
 
     body = find_child BODY
     body.set_value( body_text ) if body
@@ -113,15 +107,16 @@ class MdDoc < Gloo::Core::Obj
 
   #
   # Serialize frontmatter and body children back to the file at path.
-  # Re-reads the current file to get the base hash (preserving arrays and other
-  # complex values), then overlays the scalar children that were changed.
-  # Creates the file if it does not exist.
+  # Re-reads the current file for its frontmatter, so keys with no child
+  # are kept, in their place, and each value keeps its type (see
+  # Gloo::Convert::DataTree#data_of). Creates the file if it does not
+  # exist.
   #
   def msg_write
     path = resolve_path
     return unless path
 
-    # Re-read the file so arrays and nested hashes survive unchanged.
+    # Re-read the file for the old frontmatter.
     base = {}
     if File.exist?( path )
       content = read_file( path )
@@ -133,17 +128,7 @@ class MdDoc < Gloo::Core::Obj
     end
 
     fm_can = find_child FRONTMATTER
-
-    # Overlay changed children; updating an existing key preserves its
-    # position, and an unchanged one keeps its YAML type (eg. a date).
-    # A changed one keeps its type too when its new text fits it.
-    if fm_can
-      fm_can.children.each do |child|
-        next if base.key?( child.name ) && scalar_text( base[ child.name ] ) == child.value.to_s
-
-        base[ child.name ] = typed_value( base[ child.name ], child.value )
-      end
-    end
+    base = data_tree.data_of( fm_can, base ) if fm_can
 
     body = find_child BODY
     body_text = body ? body.value.to_s : ''
@@ -159,65 +144,11 @@ class MdDoc < Gloo::Core::Obj
   private
 
   #
-  # True for scalar YAML values that can be stored as gloo string children.
-  # Arrays, hashes, and other complex types are skipped on read.
+  # The converter between frontmatter and the frontmatter container:
+  # plain values as text, children created from the file's keys.
   #
-  def scalar?( val )
-    val.is_a?( String ) || val.is_a?( Integer ) || val.is_a?( Float ) ||
-      val.is_a?( TrueClass ) || val.is_a?( FalseClass ) || val.nil? ||
-      val.is_a?( Date ) || val.is_a?( Time )
-  end
-
-  #
-  # The text for a scalar frontmatter value, as its string child holds it.
-  # YAML reads a time with no zone as UTC, so times are shown in UTC
-  # (eg. 2026-10-01 09:30:00 UTC) rather than converted to local time.
-  #
-  def scalar_text( val )
-    return val.utc.strftime( '%Y-%m-%d %H:%M:%S UTC' ) if val.is_a?( Time )
-
-    return val.to_s
-  end
-
-  #
-  # The kind of a frontmatter value whose type write keeps: :boolean,
-  # :number, :date or :time. Nil for text and anything else.
-  #
-  def value_kind( val )
-    case val
-    when TrueClass, FalseClass then :boolean
-    when Integer, Float then :number
-    when Time then :time
-    when Date then :date
-    end
-  end
-
-  #
-  # The value to write for a changed child. If the old value was a
-  # boolean, number, date or time, and the new text reads as the same
-  # kind of value (and back as the same text), write it as that kind;
-  # otherwise write the text as a string.
-  #
-  def typed_value( old, text )
-    kind = value_kind( old )
-    return text unless kind
-
-    # Read shows times with a UTC suffix, which YAML spells Z.
-    parsed = YAML.safe_load( text.to_s.sub( / UTC\z/, ' Z' ), permitted_classes: [ Date, Time ] )
-    return text unless value_kind( parsed ) == kind
-    # Text that YAML would trim or reinterpret (eg. '3 # note') stays text.
-    return text unless without_zone( scalar_text( parsed ) ) == without_zone( text.to_s )
-
-    return parsed
-  rescue Psych::Exception
-    return text
-  end
-
-  #
-  # A time's text without a trailing UTC or Z zone, for comparing.
-  #
-  def without_zone( text )
-    return text.sub( / (UTC|Z)\z/, '' )
+  def data_tree
+    return Gloo::Convert::DataTree.new( @engine, items: :string )
   end
 
   #
@@ -299,7 +230,7 @@ class MdDoc < Gloo::Core::Obj
     end
 
     # Write times in UTC, as they were most likely written, not local time.
-    fm_hash = fm_hash.transform_values { |v| v.is_a?( Time ) ? v.utc : v }
+    fm_hash = in_utc( fm_hash )
 
     # to_yaml emits "---\nkey: val\n"; strip the leading "---\n" and rewrap.
     fm_yaml = fm_hash.to_yaml.sub( /\A---\n/, '' )
@@ -308,6 +239,18 @@ class MdDoc < Gloo::Core::Obj
     # with no zone reads as UTC, so dropping the suffix keeps the same time.
     fm_yaml = fm_yaml.gsub( /(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.0+ Z$/, '\1' )
     "---\n#{fm_yaml}---\n#{body_text}"
+  end
+
+  #
+  # The data with every time in it, in lists and blocks too, in UTC.
+  #
+  def in_utc( data )
+    case data
+    when Hash then data.transform_values { |v| in_utc( v ) }
+    when Array then data.map { |v| in_utc( v ) }
+    when Time then data.getutc
+    else data
+    end
   end
 
   # ---------------------------------------------------------------------
@@ -323,7 +266,8 @@ class MdDoc < Gloo::Core::Obj
       :shortcut => KEYWORD_SHORT,
       :description => 'A Markdown file with YAML frontmatter. Holds a ' \
         'path to a .md file and exposes the frontmatter fields as ' \
-        'dynamic string children under frontmatter, and the Markdown ' \
+        'children under frontmatter (plain values as text, a list as an ' \
+        'array, a nested block as a container), and the Markdown ' \
         'body as a text child under body. Use read to load a file into ' \
         'the object tree and write to serialize it back. Both ' \
         'frontmatter and body can be modified between a read and a write.',
@@ -333,8 +277,8 @@ class MdDoc < Gloo::Core::Obj
         'body (text) — The Markdown body (everything after the --- closing delimiter).'
       ],
       :messages => [
-        'read — Read the file at path, parse the YAML frontmatter and Markdown body. The frontmatter children are replaced with exactly the keys in the file (keys from an earlier read are removed); dates and times become text (times in UTC). Populates frontmatter.* children and body. It is true when the file was read, false if it could not be.',
-        'write — Serialize frontmatter children back to YAML and combine with body. Writes the result to the file at path, creating it if it does not exist. Key order is preserved. A value keeps its YAML type (a date, time, number or true/false): unchanged values always, and changed values when the new text is that type too (eg. 2026-10-05 for a date); otherwise the new text is written as text.'
+        'read — Read the file at path, parse the YAML frontmatter and Markdown body. The frontmatter children are replaced with exactly the keys in the file (keys from an earlier read are removed). A plain value becomes a string child (dates and times as text, times in UTC), a list an array (eg. frontmatter.author.0), and a nested block a container, recursively: a list of blocks is an array of containers. Populates frontmatter.* children and body. It is true when the file was read, false if it could not be.',
+        'write — Serialize frontmatter children back to YAML and combine with body. Writes the result to the file at path, creating it if it does not exist. Key order is preserved, and keys with no child are kept. Arrays are written as lists and containers as nested blocks. A value keeps its YAML type (a date, time, number or true/false), in lists and blocks too, matched by key and position: unchanged values always, and changed values when the new text is that type too (eg. 2026-10-05 for a date); otherwise the new text is written as text.'
       ],
       :notes => 'If the file has no frontmatter block, frontmatter ' \
         'will have no children and body will contain the full file ' \
@@ -346,16 +290,23 @@ class MdDoc < Gloo::Core::Obj
         "is not valid YAML. Uses Ruby's built-in psych library for " \
         'YAML parsing — no additional dependencies.',
       :examples => <<~EXAMPLES.strip
-        doc [md_doc] :
-          path [file] : ~/notes/project.md
-          frontmatter [can] :
-          body [text] :
+        load lib md
 
-        on_load [script] :
-          load lib md
-          tell doc to read
-          show doc.frontmatter.title
-          show doc.body
+        note [can] :
+          doc [md_doc] :
+            path [file] : ~/notes/project.md
+            frontmatter [can] :
+            body [text] :
+          on_load [script] :
+            tell note.doc to read
+            show note.doc.frontmatter.title
+            show note.doc.body
+
+            # A list (eg. author:) is an array.
+            tell note.doc.frontmatter.author to join (', ')
+            show it
+            tell note.doc.frontmatter.author to add ('[[New Author]]')
+            tell note.doc to write
       EXAMPLES
     }
   end

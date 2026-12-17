@@ -204,3 +204,49 @@ END
 
         tell tests.md_doc.dated_file to delete
 
+
+    # Lists and nested blocks (gloo 7.6).
+    book_file [file] :
+    book_src [text] : BEGIN
+---
+title: Secure Coding
+author:
+  - "[[Mark G. Graff]]"
+tags: []
+---
+Body.
+END
+
+    read_lists_and_blocks [test] :
+      description [string] : a frontmatter list reads as an array, a nested block as a container
+      on_test [script] :
+        create tests.md_doc.book as md_doc
+        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/book.md' into tests.md_doc.book.path
+        tell tests.md_doc.book to read
+
+        tell tests.md_doc.book.frontmatter.author to join ( ', ' )
+        eval it = '[[Mark G. Graff]], [[Kenneth R. van Wyk]]'
+        assert "expected the authors as an array"
+        check tests.md_doc.book.frontmatter.tags for contains?
+        refute "expected an empty list as an empty array"
+        eval tests.md_doc.book.frontmatter.series.name = "O'Reilly"
+        assert "expected the nested block as a container"
+
+    write_an_edited_list [test] :
+      description [string] : an edited list is written back as a list, other lists kept
+      on_test [script] :
+        put $.gloo_tmp and '/gloo_md_book.md' into tests.md_doc.book_file
+        tell tests.md_doc.book_file to write ( tests.md_doc.book_src )
+
+        create tests.md_doc.book_copy as md_doc
+        put tests.md_doc.book_file into tests.md_doc.book_copy.path
+        tell tests.md_doc.book_copy to read
+        tell tests.md_doc.book_copy.frontmatter.tags to add ( 'security' )
+        tell tests.md_doc.book_copy to write
+        tell tests.md_doc.book_copy to read
+
+        eval tests.md_doc.book_copy.frontmatter.tags.0 = 'security'
+        assert "expected the added tag written back"
+        eval tests.md_doc.book_copy.frontmatter.author.0 = '[[Mark G. Graff]]'
+        assert "expected the authors kept"
+        tell tests.md_doc.book_file to delete
