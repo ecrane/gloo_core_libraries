@@ -15,7 +15,7 @@ Gem::Specification.new do |spec|
   spec.description   = %q{Adds CLI support to Gloo.}
   spec.homepage      = "https://github.com/ecrane/gloo"
   spec.license       = 'MIT'
-  spec.required_ruby_version = '>= 4.0'
+  spec.required_ruby_version = '>= 3.2'
 
   spec.metadata["gloo.type"] = "core-library"
   spec.metadata["documentation_uri"] = "https://github.com/ecrane/gloo"
