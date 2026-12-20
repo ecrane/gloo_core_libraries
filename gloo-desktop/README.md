@@ -52,6 +52,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 - `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `look : link` it looks like a link but still runs `on_click`
 - `image` (shortcut `img`) — a picture from a file, fitted to a box (`contain`, `cover` or `stretch`); can run `on_click`
 - `link` — a link to a web page: `text` and `url`; clicked, it opens the browser. It has no script: buttons do things in the app, links go to the web
+- `table_view` (shortcut `tblv`) — rows of data in columns, with an optional search box; click a heading to sort, double-click or Enter to open a row (`on_open`). `selected` follows the selected row, `on_select` runs when it changes, and `shown_count` is how many rows show. `reload`, `sort`, `open`
 
 - `menu_bar` — the app's menu bar, on the desktop: the app's own menus, plus About, Quit, Close, Edit and Window, each switched off with an `include_…` setting
 - `menu` — a menu: a `title` and `items`; a menu among the items is a sub-menu
@@ -117,6 +118,30 @@ count [label] :
 ```
 
 An alias whose object isn't found shows blank, with a warning.
+
+A table's `data` is an alias to its rows: an array (or a container) of containers, in order. `headers` names the columns shown and their headings; `widths` is optional, and the last column fills the rest. A `filter` puts a search box above the table: a row shows if any shown column contains the `criteria`, ignoring case. In a `catalog` window, a count label beside the table is bound to its `shown_count`, so it follows the search:
+
+```gloo
+table [table_view] :
+  data [alias] : books.all
+  stretch [bool] : true
+  filter [can] :
+    criteria [string] :
+    placeholder [string] : Search…
+  selected [alias] :
+  headers [can] :
+    title : Title
+    author : Author
+  widths [can] :
+    title [int] : 320
+  on_open [script] :
+    show catalog.content.elements.table.selected.title
+
+count [label] :
+  text [alias] : catalog.content.elements.table.shown_count
+```
+
+With `data` an array, the table follows its adds and removes (`tell books.all to add_new ('can')`) without being told. A change inside a row isn't followed: `tell … to reload` after one. Sorting is the table's own order, never the data's; blanks go last both ways. The selection stays on the same row across a reload, sort or search, with `selected` pointed at its new path; when its row is removed or hidden by the search, it's cleared. The table never moves the selection by itself: a script points `selected` at a row to select it.
 
 ## Requirements
 

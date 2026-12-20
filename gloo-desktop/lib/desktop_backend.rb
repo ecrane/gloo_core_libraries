@@ -41,7 +41,8 @@
 #   add_panel( parent, settings ), add_label( parent, settings ),
 #   add_button( parent, settings ) { on click },
 #   add_image( parent, settings ) { on click },
-#   add_link( parent, settings ) { on click }
+#   add_link( parent, settings ) { on click },
+#   add_table( parent, settings, owner )
 #                    Add a control to the parent (a panel's view, or
 #                    nil for the window itself), with its settings (a
 #                    hash: see each control's view_settings); each
@@ -49,7 +50,19 @@
 #                    update( settings ) (its settings changed while the
 #                    window is open); a button's, an image's and a
 #                    link's, click. A button with look :link shows as
-#                    a link.
+#                    a link. A table calls its owner when a person
+#                    selects a row (view_selected( index )), opens one
+#                    with a double-click or Enter (view_opened( index ))
+#                    or clicks a heading (view_sorted( column )), by
+#                    position on screen; types in its search box
+#                    (view_filtered( text )) or presses Enter there
+#                    (view_filter_entered; Down does the same).
+#                    It writes settings[:filter][:criteria] into the
+#                    box only when the text differs, so typing doesn't
+#                    echo. It doesn't report a selection
+#                    it was told to make (settings[:selected]): wx
+#                    fires its event for those too, so its view must
+#                    ignore it.
 #   update( title: ) The window's title changed.
 #   show             Show it. The owner hears view_shown once it's on
 #                    screen.

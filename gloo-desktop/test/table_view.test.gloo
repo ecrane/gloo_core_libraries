@@ -1,0 +1,194 @@
+#
+# table view tests: shown_count, following the data, and reload
+# In Test mode the desktop uses the fake backend: no screen. What the
+# view shows is checked by the unit tests (desktop_table_view_test.rb);
+# these check what a script sees.
+#
+load lib desktop
+
+tests [can] :
+  table_view [can] :
+
+    table_view_type [test] :
+      description [string] : the table_view type is registered
+      on_test [script] :
+        exists? object table_view
+        assert "expected table_view to be registered"
+        exists? object tblv
+        assert "expected tblv to be registered"
+
+    shown_count_at_open [test] :
+      description [string] : shown_count is made and set to the number of rows as the window opens
+      d [desktop] :
+      data [array] :
+        [can] :
+          title [string] : Emma
+        [can] :
+          title [string] : Dune
+      w [window] :
+        content [panel] :
+          elements [can] :
+            count [label] :
+              text [alias] : tests.table_view.shown_count_at_open.w.content.elements.table.shown_count
+            table [table_view] :
+              data [alias] : tests.table_view.shown_count_at_open.data
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval ^.w.content.elements.table.shown_count = 2
+        assert "expected shown_count to be 2"
+        eval ^.w.content.elements.count.text = 2
+        assert "expected the bound label to read the count"
+        tell ^.d to stop
+
+    follows_adds [test] :
+      description [string] : adding to the array the table shows updates shown_count
+      d [desktop] :
+      data [array] :
+        [can] :
+          title [string] : Emma
+      w [window] :
+        content [panel] :
+          elements [can] :
+            table [table_view] :
+              data [alias] : tests.table_view.follows_adds.data
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.data to add_new ('can')
+        eval ^.w.content.elements.table.shown_count = 2
+        assert "expected shown_count to follow the add"
+        tell ^.data to remove_at (0)
+        tell ^.data to remove_at (0)
+        eval ^.w.content.elements.table.shown_count = 0
+        assert "expected shown_count to follow the removes"
+        tell ^.d to stop
+
+    reload [test] :
+      description [string] : reload reads the rows again, open or not
+      d [desktop] :
+      data [can] :
+        1 [can] :
+          title [string] : Emma
+      w [window] :
+        content [panel] :
+          elements [can] :
+            table [table_view] :
+              data [alias] : tests.table_view.reload.data
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        create ^.data.2 as can
+        eval ^.w.content.elements.table.shown_count = 1
+        assert "expected a container's new child not to be followed"
+        tell ^.w.content.elements.table to reload
+        eval ^.w.content.elements.table.shown_count = 2
+        assert "expected reload to count it"
+        tell ^.d to stop
+
+    select_from_a_script [test] :
+      description [string] : pointing selected at a row selects it, and runs on_select
+      d [desktop] :
+      picks [int] : 0
+      data [array] :
+        [can] :
+          title [string] : Emma
+        [can] :
+          title [string] : Dune
+      w [window] :
+        content [panel] :
+          elements [can] :
+            table [table_view] :
+              data [alias] : tests.table_view.select_from_a_script.data
+              selected [alias] :
+              on_select [script] :
+                put tests.table_view.select_from_a_script.picks + 1 into tests.table_view.select_from_a_script.picks
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        put 'tests.table_view.select_from_a_script.data.1' into ^.w.content.elements.table.selected*
+        eval ^.picks = 1
+        assert "expected on_select to run once"
+        eval ^.w.content.elements.table.selected.title = 'Dune'
+        assert "expected selected to point at Dune"
+        tell ^.data to remove_at (1)
+        eval ^.picks = 2
+        assert "expected removing the selected row to clear it and run on_select"
+        tell ^.d to stop
+
+    open_and_sort [test] :
+      description [string] : open runs on_open for the selected row; sort keeps the same row selected
+      d [desktop] :
+      opened [string] :
+      data [array] :
+        [can] :
+          title [string] : Emma
+        [can] :
+          title [string] : Anathem
+      w [window] :
+        content [panel] :
+          elements [can] :
+            table [table_view] :
+              data [alias] : tests.table_view.open_and_sort.data
+              selected [alias] : tests.table_view.open_and_sort.data.0
+              headers [can] :
+                title : Title
+              on_open [script] :
+                put tests.table_view.open_and_sort.w.content.elements.table.selected.title into tests.table_view.open_and_sort.opened
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.table to sort ('title')
+        tell ^.w.content.elements.table to open
+        eval ^.opened = 'Emma'
+        assert "expected the sort to keep Emma selected, and open to run on_open"
+        tell ^.d to stop
+
+    sort_an_unknown_column [test] :
+      description [string] : sorting by a name that isn't a column is an error
+      expect_errors [bool] : true
+      d [desktop] :
+      data [array] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            table [table_view] :
+              data [alias] : tests.table_view.sort_an_unknown_column.data
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.table to sort ('isbn')
+        refute it
+        tell ^.d to stop
+
+    search [test] :
+      description [string] : setting the search text narrows the rows, and clears a selection it hides
+      d [desktop] :
+      data [array] :
+        [can] :
+          title [string] : Emma
+          author [string] : Jane Austen
+        [can] :
+          title [string] : Anathem
+          author [string] : Neal Stephenson
+      w [window] :
+        content [panel] :
+          elements [can] :
+            table [table_view] :
+              data [alias] : tests.table_view.search.data
+              filter [can] :
+                criteria [string] :
+                placeholder [string] : Search…
+              selected [alias] : tests.table_view.search.data.0
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        put 'STEPHENSON' into ^.w.content.elements.table.filter.criteria
+        eval ^.w.content.elements.table.shown_count = 1
+        assert "expected the search to leave one row"
+        check ^.w.content.elements.table.selected* for blank?
+        assert "expected the hidden row not to stay selected"
+        put '' into ^.w.content.elements.table.filter.criteria
+        eval ^.w.content.elements.table.shown_count = 2
+        assert "expected clearing the search to show every row"
+        tell ^.d to stop

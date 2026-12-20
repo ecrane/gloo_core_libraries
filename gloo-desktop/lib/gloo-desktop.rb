@@ -16,6 +16,7 @@ require 'desktop_label'
 require 'desktop_button'
 require 'desktop_image'
 require 'desktop_link'
+require 'desktop_table_view'
 require 'desktop_shortcut'
 require 'desktop_menu_part'
 require 'desktop_menu_bar'
@@ -47,6 +48,7 @@ class DesktopInit < Gloo::Plugin::Base
     callback.register_obj( DesktopButton )
     callback.register_obj( DesktopImage )
     callback.register_obj( DesktopLink )
+    callback.register_obj( DesktopTableView )
     callback.register_obj( DesktopMenuBar )
     callback.register_obj( DesktopMenu )
     callback.register_obj( DesktopMenuItem )

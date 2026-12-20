@@ -540,6 +540,230 @@ module DesktopBackend
   end
 
   #
+  # The list in a table: a virtual ListCtrl in report mode. wx asks for
+  # each cell as it draws, so any number of rows costs the same, and a
+  # sort or search is just new rows. Made when first needed, as wx is
+  # only loaded then.
+  #
+  module WxTableList
+
+    #
+    # The list class: a ::Wx::ListCtrl whose rows are set from outside.
+    #
+    def self.klass
+      @klass ||= Class.new( ::Wx::ListCtrl ) do
+        attr_accessor :rows
+
+        # Make the list in the parent wx window.
+        def initialize( parent )
+          super( parent, style: ::Wx::LC_REPORT | ::Wx::LC_VIRTUAL | ::Wx::LC_SINGLE_SEL )
+          @rows = []
+          enable_alternate_row_colours( true )
+        end
+
+        # wx asks for a cell as it draws: the row at that position, the
+        # column's text.
+        def on_get_item_text( item, column )
+          return @rows.dig( item, column ).to_s
+        end
+      end
+    end
+
+  end
+
+  #
+  # A table in a wx window: a search box (with a filter), above the
+  # list. The [table_view] does the searching, sorting and selecting;
+  # the view shows what it's given and passes on what a person does,
+  # by position on screen.
+  #
+  class WxTableView
+
+    # A column with no width given starts this wide; the last column is
+    # never narrower.
+    DEFAULT_WIDTH = 150
+
+    #
+    # Make the table in the panel, for its owner ([table_view]).
+    #
+    def initialize( window_view, panel, settings, owner )
+      @window_view = window_view
+      @backend = window_view.backend
+      @owner = owner
+      @wx = ::Wx::Panel.new( panel.container )
+      sizer = ::Wx::BoxSizer.new( ::Wx::VERTICAL )
+      make_search( sizer ) if settings[ :filter ]
+      @list = WxTableList.klass.new( @wx )
+      sizer.add( @list, 1, ::Wx::EXPAND )
+      @wx.set_sizer( sizer )
+      watch_list
+      panel.add_item( @wx, settings, expand: true )
+      update( settings, relayout: false )
+    end
+
+    #
+    # The table's settings changed: the columns, the rows, the sort
+    # arrow, the selection, the search box.
+    #
+    def update( settings, relayout: true )
+      set_columns( settings ) if columns_changed?( settings )
+      @settings = settings
+      @list.rows = settings[ :rows ]
+      @list.set_item_count( settings[ :rows ].size )
+      @list.refresh
+      show_sort( settings[ :sort ] )
+      show_selected( settings[ :selected ] )
+      show_filter( settings[ :filter ] )
+      @wx.show( settings.fetch( :visible, true ) )
+      @window_view.relayout if relayout
+    end
+
+
+    private
+
+    #
+    # The search box, above the list. TE_PROCESS_ENTER, so Enter comes
+    # here rather than to the window.
+    #
+    def make_search( sizer )
+      @search = ::Wx::TextCtrl.new( @wx, style: ::Wx::TE_PROCESS_ENTER )
+      sizer.add( @search, 0, ::Wx::EXPAND | ::Wx::BOTTOM, 6 )
+      @search.evt_text( @search.id ) { to_gloo { @owner.view_filtered( @search.get_value ) } }
+      @search.evt_text_enter( @search.id ) { into_rows }
+      # Down moves into the rows too; any other key as normal.
+      @search.evt_key_down do |event|
+        event.get_key_code == ::Wx::K_DOWN ? into_rows : event.skip
+      end
+    end
+
+    #
+    # Follow what a person does in the list: select, open (double-click
+    # or Enter), click a heading; and keep the last column filling it.
+    #
+    def watch_list
+      @list.evt_list_item_selected( @list.id ) do |event|
+        # Selecting from code fires this too: not passed on.
+        to_gloo { @owner.view_selected( event.get_index ) } unless @selecting
+      end
+      @list.evt_list_item_activated( @list.id ) { |event| to_gloo { @owner.view_opened( event.get_index ) } }
+      @list.evt_list_col_click( @list.id ) { |event| to_gloo { @owner.view_sorted( event.get_column ) } }
+      @list.evt_size do |event|
+        stretch_last_column
+        event.skip
+      end
+      # The last column fills the rest, so it isn't dragged itself (that
+      # left a gap until the next resize).
+      @list.evt_list_col_begin_drag( @list.id ) do |event|
+        event.veto if event.get_column == @list.get_column_count - 1
+      end
+      # After another column is dragged, the last takes up the change;
+      # later, as the new width is set only once the event is done.
+      @list.evt_list_col_end_drag( @list.id ) { ::Wx::Timer.after( 1 ) { stretch_last_column if @list } }
+    end
+
+    #
+    # Run a person's action in gloo.
+    #
+    def to_gloo( &block )
+      @backend.run_gloo( &block )
+    end
+
+    #
+    # From the search box into the rows (Enter or Down): the list takes
+    # the focus, and the table selects the first row if none is.
+    #
+    def into_rows
+      @list.set_focus
+      to_gloo { @owner.view_filter_entered }
+    end
+
+    #
+    # Are the columns (headings or widths) different from those shown?
+    #
+    def columns_changed?( settings )
+      return true unless @settings
+
+      return @settings[ :columns ] != settings[ :columns ] || @settings[ :widths ] != settings[ :widths ]
+    end
+
+    #
+    # Make the columns again: headings, and widths (or the default).
+    #
+    def set_columns( settings )
+      @list.delete_all_columns
+      settings[ :columns ].each_with_index do |heading, i|
+        width = settings[ :widths ][ i ] || DEFAULT_WIDTH
+        @list.insert_column( i, heading, ::Wx::LIST_FORMAT_LEFT, width )
+      end
+      stretch_last_column
+    end
+
+    #
+    # Stretch the last column to fill the list's width.
+    #
+    def stretch_last_column
+      last = @list.get_column_count - 1
+      return if last.negative?
+
+      fixed = ( 0...last ).sum { |i| @list.get_column_width( i ) }
+      room = @list.get_client_size.width - fixed
+      @list.set_column_width( last, [ room, DEFAULT_WIDTH ].max )
+    end
+
+    #
+    # The sort arrow on the sort column, or none.
+    #
+    def show_sort( sort )
+      if sort
+        @list.show_sort_indicator( sort[ :column ], sort[ :ascending ] )
+      else
+        @list.remove_sort_indicator
+      end
+    end
+
+    #
+    # Select the row at a position (nil for none), and scroll to it.
+    # wx fires its selected event for this too; @selecting keeps it from
+    # being passed on.
+    #
+    def show_selected( index )
+      @selecting = true
+      deselect_all
+      return unless index
+
+      state = ::Wx::LIST_STATE_SELECTED | ::Wx::LIST_STATE_FOCUSED
+      @list.set_item_state( index, state, state )
+      @list.ensure_visible( index )
+    ensure
+      @selecting = false
+    end
+
+    #
+    # Clear the selection on screen.
+    #
+    def deselect_all
+      index = @list.get_next_item( -1, ::Wx::LIST_NEXT_ALL, ::Wx::LIST_STATE_SELECTED )
+      while index >= 0
+        @list.set_item_state( index, 0, ::Wx::LIST_STATE_SELECTED )
+        index = @list.get_next_item( index, ::Wx::LIST_NEXT_ALL, ::Wx::LIST_STATE_SELECTED )
+      end
+    end
+
+    #
+    # The search box's text and placeholder. The text is written only
+    # when it differs, and with change_value (no text event), so typing
+    # doesn't echo back.
+    #
+    def show_filter( filter )
+      return unless @search && filter
+
+      @search.set_hint( filter[ :placeholder ].to_s )
+      @search.change_value( filter[ :criteria ].to_s ) unless @search.get_value == filter[ :criteria ].to_s
+    end
+
+  end
+
+  #
   # A wx window.
   #
   class WxWindowView
@@ -620,6 +844,13 @@ module DesktopBackend
     #
     def add_image( parent, settings, &on_click )
       return WxImageView.new( self, parent, settings, &on_click )
+    end
+
+    #
+    # Add a table to the parent, for its owner ([table_view]).
+    #
+    def add_table( parent, settings, owner )
+      return WxTableView.new( self, parent, settings, owner )
     end
 
     #

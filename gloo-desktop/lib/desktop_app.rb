@@ -278,7 +278,22 @@ class DesktopApp < Gloo::Core::Obj
   def value_changed( obj )
     owner = obj.parent
     owner.setting_changed( obj.name ) if owner && ( live.key?( owner ) || menu_parts.key?( owner ) )
+    setting_in_group_changed( obj )
     bindings.value_changed( obj )
+  end
+
+  #
+  # A setting in a group of settings changed (a table's filter.criteria):
+  # the group is a plain container, so its control, one level up, hears
+  # it by its dotted name.
+  #
+  def setting_in_group_changed( obj )
+    group = obj.parent
+    control = group&.parent
+    return unless control && live.key?( control )
+    return if live.key?( group )
+
+    control.setting_changed( "#{group.name}.#{obj.name}" )
   end
 
   #

@@ -48,6 +48,62 @@ module DesktopBackend
   end
 
   #
+  # A table in a fake window. A person selecting a row, opening one
+  # (double-click, Enter) or clicking a heading calls the owner back, at
+  # once. A selection the table makes itself (settings[:selected]) isn't
+  # reported back.
+  #
+  class FakeTableView < FakeControlView
+
+    #
+    # Set up the table for its owner, with its settings.
+    #
+    def initialize( settings, owner )
+      super( :table, settings )
+      @owner = owner
+    end
+
+    #
+    # Select the row at a position on screen, as a person would.
+    #
+    def select_row( index )
+      @settings = @settings.merge( selected: index )
+      @owner.view_selected( index )
+    end
+
+    #
+    # Open the row at a position on screen (double-click, or Enter), as a
+    # person would: it's selected first.
+    #
+    def open_row( index )
+      select_row( index ) unless @settings[ :selected ] == index
+      @owner.view_opened( index )
+    end
+
+    #
+    # Type in the search box, as a person would: the box holds the text.
+    #
+    def type_in_filter( text )
+      @owner.view_filtered( text )
+    end
+
+    #
+    # Press Enter in the search box, as a person would.
+    #
+    def enter_in_filter
+      @owner.view_filter_entered
+    end
+
+    #
+    # Click a column's heading, as a person would.
+    #
+    def click_heading( column )
+      @owner.view_sorted( column )
+    end
+
+  end
+
+  #
   # A fake window. The window's own root holds its controls.
   #
   class FakeWindowView
@@ -114,6 +170,13 @@ module DesktopBackend
     #
     def add_link( parent, settings, &on_click )
       return add( parent, FakeControlView.new( :link, settings, &on_click ) )
+    end
+
+    #
+    # Add a table to the parent, for its owner ([table_view]).
+    #
+    def add_table( parent, settings, owner )
+      return add( parent, FakeTableView.new( settings, owner ) )
     end
 
     #

@@ -197,6 +197,7 @@ class DesktopWindow < Gloo::Core::Obj
     # on_open may have opened it already (eg. tell ^ to open).
     return if open?
 
+    prepare
     build( desktop )
     desktop.window_opened( self )
     @view.show
@@ -248,6 +249,16 @@ class DesktopWindow < Gloo::Core::Obj
 
 
   private
+
+  #
+  # After on_open, before anything is built: the controls make and set
+  # what others may bind to (a table's shown_count), so a binding from
+  # anywhere in the window finds it.
+  #
+  def prepare
+    content = find_child( CONTENT )
+    content.prepare if content.is_a?( DesktopPanel )
+  end
 
   #
   # Make the window's view and its controls, from content.

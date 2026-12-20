@@ -88,6 +88,14 @@ module DesktopControl
   end
 
   #
+  # As the window starts to open, after on_open and before any view is
+  # built: a control that makes or sets children others may bind to
+  # (a table's shown_count) does it here. Nothing for most controls.
+  #
+  def prepare
+  end
+
+  #
   # Add the control to the window's view, inside the parent (a panel's
   # view, or nil for the window). Every control made is added to built,
   # so it can forget its view when the window closes.

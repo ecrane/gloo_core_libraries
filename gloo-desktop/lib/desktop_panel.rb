@@ -144,6 +144,17 @@ class DesktopPanel < Gloo::Core::Obj
   end
 
   #
+  # As the window starts to open, before any view is built: prepare each
+  # control in the panel, and in the panels inside it.
+  #
+  def prepare
+    elements = find_child( ELEMENTS )
+    return unless elements
+
+    elements.children.each { |control| control.prepare if control.respond_to?( :prepare ) }
+  end
+
+  #
   # Add the panel and its elements to the window's view, inside the
   # parent. Every control made is added to built.
   #
