@@ -1,0 +1,65 @@
+#
+# binding through an alias tests
+# In Test mode the desktop uses the fake backend: no screen. What the
+# views show is checked by the unit tests (desktop_bindings_test.rb);
+# these check what a script sees.
+#
+load lib desktop
+
+tests [can] :
+  bindings [can] :
+
+    follow_a_target [test] :
+      description [string] : a bound label reads its target, and changes to it are followed without errors
+      d [desktop] :
+      data [can] :
+        count [int] : 3
+      w [window] :
+        content [panel] :
+          elements [can] :
+            count [label] :
+              text [alias] : tests.bindings.follow_a_target.data.count
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval ^.w.content.elements.count.text = 3
+        assert "expected the label's text to read its target"
+        put 4 into ^.data.count
+        eval ^.w.content.elements.count.text = 4
+        assert "expected the label's text to follow its target"
+        tell ^.d to stop
+
+    point_somewhere_new [test] :
+      description [string] : pointing a bound setting somewhere new reads the new target
+      d [desktop] :
+      data [can] :
+        count [int] : 3
+        other [int] : 7
+      w [window] :
+        content [panel] :
+          elements [can] :
+            count [label] :
+              text [alias] : tests.bindings.point_somewhere_new.data.count
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        put 'tests.bindings.point_somewhere_new.data.other' into ^.w.content.elements.count.text*
+        eval ^.w.content.elements.count.text = 7
+        assert "expected the label's text to read the new target"
+        tell ^.d to stop
+
+    missing_target [test] :
+      description [string] : a bound setting whose target isn't found warns when its window opens
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            count [label] :
+              text [alias] : tests.bindings.missing_target.nope
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w to open?
+        assert "expected the window to open anyway"
+        tell ^.d to stop

@@ -32,6 +32,7 @@ Gem::Specification.new do |spec|
     "lib/desktop_link.rb",
     "lib/desktop_control.rb",
     "lib/desktop_style.rb",
+    "lib/desktop_bindings.rb",
     "lib/desktop_shortcut.rb",
     "lib/desktop_menu_part.rb",
     "lib/desktop_menu_bar.rb",

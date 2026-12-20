@@ -109,6 +109,15 @@ app [can] :
 
 While a window is open, its controls follow their own settings: `put` a new `text` into a label, or a new `path` into an image, and the window shows it at once.
 
+A setting a control follows (a label's `text`, a button's `enabled`, `visible`), or a window's `title`, can be an alias to another object. It shows that object's value, and follows it while the window is open, including when the alias is pointed somewhere new. So a control can show data kept elsewhere:
+
+```gloo
+count [label] :
+  text [alias] : books.count
+```
+
+An alias whose object isn't found shows blank, with a warning.
+
 ## Requirements
 
 wxRuby3 (installed with this gem). `gem install wxruby3` uses a ready-built package when one matches the Ruby and platform (Ruby 4 on macOS, Windows and Linux); with no match, `wxruby setup` builds wxWidgets from source. On a newer macOS than the packages cover, a package can be named explicitly instead, eg. on macOS 27 (ARM) the macOS 26 one:

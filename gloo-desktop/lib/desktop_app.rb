@@ -106,6 +106,13 @@ class DesktopApp < Gloo::Core::Obj
   end
 
   #
+  # The settings followed through an alias (DesktopBindings).
+  #
+  def bindings
+    return @bindings ||= DesktopBindings.new( @engine )
+  end
+
+  #
   # The window in front, or nil.
   #
   def front_window
@@ -217,6 +224,7 @@ class DesktopApp < Gloo::Core::Obj
   def loop_started
     @windows = []
     @live = nil
+    @bindings = nil
     @stopping = false
     point_front_window_at nil
     run_desktop_script ON_START
@@ -237,13 +245,14 @@ class DesktopApp < Gloo::Core::Obj
 
   #
   # A window has opened: it's in front, and it and its controls follow
-  # their settings.
+  # their settings, and what their aliases point to.
   #
   def window_opened( window )
     open_windows << window
     point_front_window_at window
     live[ window ] = true
     window.controls.each { |c| live[ c ] = true }
+    bindings.window_opened( window )
   end
 
   #
@@ -254,6 +263,7 @@ class DesktopApp < Gloo::Core::Obj
     open_windows.delete( window )
     live.delete( window )
     controls.each { |c| live.delete( c ) }
+    bindings.window_closed( window )
     point_front_window_at open_windows.last if front_window.equal?( window ) || open_windows.empty?
     run_desktop_script ON_LAST_WINDOW if open_windows.empty? && !@stopping
   end
@@ -261,14 +271,14 @@ class DesktopApp < Gloo::Core::Obj
   #
   # Called by the running app whenever an object's value changes. If
   # it's a setting of a window or control that's on screen (a label's
-  # text, an image's path), that one updates at once. Anything else,
+  # text, an image's path), that one updates at once; so does one that
+  # follows it through an alias (DesktopBindings). Anything else,
   # including an object with no parent yet, is ignored.
   #
   def value_changed( obj )
     owner = obj.parent
-    return unless owner && ( live.key?( owner ) || menu_parts.key?( owner ) )
-
-    owner.setting_changed( obj.name )
+    owner.setting_changed( obj.name ) if owner && ( live.key?( owner ) || menu_parts.key?( owner ) )
+    bindings.value_changed( obj )
   end
 
   #

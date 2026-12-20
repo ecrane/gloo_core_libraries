@@ -72,7 +72,16 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
   #
-  # A setting changed while the window is open: the title shows at once.
+  # The settings the window follows while it's open. Its title can be
+  # an alias to another object, which it then follows (DesktopBindings).
+  #
+  def followed_settings
+    return [ TITLE ]
+  end
+
+  #
+  # A setting changed while the window is open (its own, or what it
+  # points to): the title shows at once.
   #
   def setting_changed( name )
     return unless @view && name == TITLE
@@ -295,7 +304,9 @@ class DesktopWindow < Gloo::Core::Obj
       ],
       :notes => 'on_closing and on_closed run for every way a window closes: its close button, close, and the desktop stopping. ' \
                 'When the last window closes, the desktop\'s on_last_window runs (not when the desktop is stopping). ' \
-                'While the window is open, a change to its title shows at once; width, height and resizable are read when it opens.',
+                'While the window is open, a change to its title shows at once; width, height and resizable are read when it opens. ' \
+                'The title, and any setting a control follows (a label\'s text, a button\'s enabled, visible), can be an alias to another object: ' \
+                'it shows that object\'s value and follows it while the window is open. One whose object is not found shows blank, with a warning.',
       :examples => <<~EXAMPLES.strip
         hello [window] :
           title [string] : Hello

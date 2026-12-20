@@ -105,12 +105,22 @@ module DesktopControl
   end
 
   #
-  # One of the control's own settings changed while its window is open:
-  # update the view, if it's a setting the control follows.
+  # The settings the control follows while its window is open: visible,
+  # and its class's FOLLOWED. Any of them can be an alias to another
+  # object, which it then follows too (DesktopBindings).
+  #
+  def followed_settings
+    return [ VISIBLE, *self.class::FOLLOWED ]
+  end
+
+  #
+  # One of the control's settings changed while its window is open (its
+  # own, or what one points to): update the view, if it's a setting the
+  # control follows.
   #
   def setting_changed( name )
     return unless @view
-    return unless name == VISIBLE || self.class::FOLLOWED.include?( name )
+    return unless followed_settings.include?( name )
 
     @view.update( view_settings )
   end

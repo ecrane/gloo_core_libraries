@@ -122,7 +122,9 @@ class DesktopLabel < Gloo::Core::Obj
                 'Its children: size (points), weight (light, normal, medium, semibold, bold, heavy), italic, underline, ' \
                 'color (a name like gray or dark blue, or #rrggbb), align (left, center, right: the text within the label). ' \
                 'Leave a setting out for normal system text. ' \
-                'While the window is open, a change to text, wrap or visible shows at once; a change inside the style shows when the window next opens.',
+                'While the window is open, a change to text, wrap or visible shows at once; a change inside the style shows when the window next opens. ' \
+                'Any of them can be an alias to another object (text [alias] : books.count): the label shows that object\'s value and follows it while the window is open, ' \
+                'including when the alias is pointed somewhere new. One whose object is not found shows blank, with a warning.',
       :examples => <<~EXAMPLES.strip
         styles [can] :
           title [can] :
