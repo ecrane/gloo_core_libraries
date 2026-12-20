@@ -4,14 +4,24 @@
 tests [can] :
   md_doc [can] :
 
+    # The fixtures folder, next to this file, and the gloo tmp folder
+    # for scratch files (set by on_load).
+    fixtures [string] :
+    tmp_dir [string] :
+
     on_load [script] :
       load lib md
+      check ^ for source_dir
+      put it '/fixtures' into ^.fixtures
+      put $.gloo_tmp into ^.tmp_dir
+      put ^.tmp_dir '/gloo_md_doc_dated.md' into ^.dated_file
 
     # Set by on_error, for errors from messages that don't set it.
     err_fired [bool] : false
 
-    # A note with a real date, written to /tmp by write_keeps_a_changed_date.
-    dated_file [file] : /tmp/gloo_md_doc_dated.md
+    # A note with a real date, written to the tmp folder by
+    # write_keeps_a_changed_date (path set by on_load).
+    dated_file [file] :
     dated_src [text] : BEGIN
 ---
 date: 2026-10-01
@@ -57,7 +67,7 @@ END
       description [string] : read populates frontmatter children from file
       on_test [script] :
         create tests.md_doc.doc3 as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/test_doc.md' into ^^.doc3.path
+        put tests.md_doc.fixtures '/test_doc.md' into ^^.doc3.path
         tell ^^.doc3 to read
 
         exists? instance ^^.doc3.frontmatter.title
@@ -73,7 +83,7 @@ END
       description [string] : read populates body from file
       on_test [script] :
         create tests.md_doc.doc4 as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/test_doc.md' into ^^.doc4.path
+        put tests.md_doc.fixtures '/test_doc.md' into ^^.doc4.path
         tell ^^.doc4 to read
 
         check ^^.doc4.body for blank?
@@ -84,7 +94,7 @@ END
       on_test [script] :
         # Set up a temp file path
         create tests.md_doc.tmp as md_doc
-        put '/tmp/gloo_md_doc_test.md' into ^^.tmp.path
+        put tests.md_doc.tmp_dir '/gloo_md_doc_test.md' into ^^.tmp.path
 
         # Populate frontmatter and body manually
         create tests.md_doc.tmp.frontmatter.title as string
@@ -99,7 +109,7 @@ END
         tell tests.md_doc.tmp to write
 
         create tests.md_doc.check as md_doc
-        put '/tmp/gloo_md_doc_test.md' into ^^.check.path
+        put tests.md_doc.tmp_dir '/gloo_md_doc_test.md' into ^^.check.path
         tell ^^.check to read
 
         eval tests.md_doc.check.frontmatter.title = 'Round Trip Title'
@@ -111,13 +121,18 @@ END
         eval tests.md_doc.check.body = 'Round trip body text.'
         assert "expected body to survive round trip"
 
+        # Remove the scratch file.
+        create tests.md_doc.tmp_file as file
+        put tests.md_doc.tmp_dir '/gloo_md_doc_test.md' into tests.md_doc.tmp_file
+        tell tests.md_doc.tmp_file to delete
+
     read_replaces_frontmatter [test] :
       description [string] : reading a second file drops frontmatter keys from the first
       on_test [script] :
         create tests.md_doc.doc5 as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/test_doc.md' into ^^.doc5.path
+        put tests.md_doc.fixtures '/test_doc.md' into ^^.doc5.path
         tell ^^.doc5 to read
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/other_doc.md' into ^^.doc5.path
+        put tests.md_doc.fixtures '/other_doc.md' into ^^.doc5.path
         tell ^^.doc5 to read
 
         exists? instance tests.md_doc.doc5.frontmatter.state
@@ -128,7 +143,7 @@ END
       description [string] : a successful read puts true in it
       on_test [script] :
         create tests.md_doc.doc6 as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/test_doc.md' into ^^.doc6.path
+        put tests.md_doc.fixtures '/test_doc.md' into ^^.doc6.path
         tell ^^.doc6 to read
         assert "expected read to put true in it"
 
@@ -136,7 +151,7 @@ END
       description [string] : a date in the frontmatter reads as text
       on_test [script] :
         create tests.md_doc.doc7 as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/dated_doc.md' into ^^.doc7.path
+        put tests.md_doc.fixtures '/dated_doc.md' into ^^.doc7.path
         tell ^^.doc7 to read
         eval tests.md_doc.doc7.frontmatter.date = '2026-10-01'
         assert "expected the date to read as 2026-10-01"
@@ -154,7 +169,7 @@ END
       expect_errors [bool] : true
       on_test [script] :
         create tests.md_doc.doc9 as md_doc
-        put '/tmp/no_such_gloo_md_doc.md' into ^^.doc9.path
+        put tests.md_doc.tmp_dir '/no_such_gloo_md_doc.md' into ^^.doc9.path
         tell ^^.doc9 to read
         refute "expected read of a missing file to put false in it"
 
@@ -163,7 +178,7 @@ END
       expect_errors [bool] : true
       on_test [script] :
         create tests.md_doc.doc10 as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/bad_frontmatter.md' into ^^.doc10.path
+        put tests.md_doc.fixtures '/bad_frontmatter.md' into ^^.doc10.path
         tell ^^.doc10 to read
         refute "expected read of invalid frontmatter to put false in it"
 
@@ -193,7 +208,7 @@ END
       on_test [script] :
         tell tests.md_doc.dated_file to write ( tests.md_doc.dated_src )
         create tests.md_doc.doc13 as md_doc
-        put '/tmp/gloo_md_doc_dated.md' into tests.md_doc.doc13.path
+        put tests.md_doc.tmp_dir '/gloo_md_doc_dated.md' into tests.md_doc.doc13.path
         tell tests.md_doc.doc13 to read
         put '2026-10-05' into tests.md_doc.doc13.frontmatter.date
         tell tests.md_doc.doc13 to write
@@ -221,7 +236,7 @@ END
       description [string] : a frontmatter list reads as an array, a nested block as a container
       on_test [script] :
         create tests.md_doc.book as md_doc
-        put '~/dev/gloo_core_libraries/gloo-md/test/fixtures/book.md' into tests.md_doc.book.path
+        put tests.md_doc.fixtures '/book.md' into tests.md_doc.book.path
         tell tests.md_doc.book to read
 
         tell tests.md_doc.book.frontmatter.author to join ( ', ' )

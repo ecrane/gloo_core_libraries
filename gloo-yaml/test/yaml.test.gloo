@@ -4,16 +4,26 @@
 test [can] :
   yaml [can] :
 
+    # The fixtures folder, next to this file, and the gloo tmp folder
+    # for scratch files (set by on_load).
+    fixtures [string] :
+    tmp_dir [string] :
+
     on_load [script] :
       load lib yaml
+      check ^ for source_dir
+      put it '/fixtures' into ^.fixtures
+      put $.gloo_tmp into ^.tmp_dir
+      put ^.tmp_dir '/gloo_yaml_new_file.yaml' into ^.new_file
 
     # Set by on_error, for errors from messages that don't set it.
     err_fired [bool] : false
     on_error [script] :
       put true into ^.err_fired
 
-    # A file save creates in /tmp, and removes after.
-    new_file [file] : /tmp/gloo_yaml_new_file.yaml
+    # A file save creates in the tmp folder, and removes after (path
+    # set by on_load).
+    new_file [file] :
 
     typename [test] :
       description [string] : yaml typename is registered
@@ -52,7 +62,7 @@ test [can] :
       description [string] : load populates container children from yaml file
       on_test [script] :
         create test.yaml.cfg as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/test_data.yaml' into ^^.cfg
+        put test.yaml.fixtures '/test_data.yaml' into ^^.cfg
 
         create test.yaml.data as can
         create test.yaml.data.title as string
@@ -70,7 +80,7 @@ test [can] :
       description [string] : save writes container children back to yaml file
       on_test [script] :
         create test.yaml.cfg2 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/test_data.yaml' into ^^.cfg2
+        put test.yaml.fixtures '/test_data.yaml' into ^^.cfg2
 
         # Load current values first
         create test.yaml.data2 as can
@@ -98,7 +108,7 @@ test [can] :
       description [string] : a successful load puts true in it
       on_test [script] :
         create test.yaml.cfg3 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/test_data.yaml' into ^^.cfg3
+        put test.yaml.fixtures '/test_data.yaml' into ^^.cfg3
         create test.yaml.data3 as can
         create test.yaml.data3.title as string
         tell test.yaml.cfg3 to load (test.yaml.data3)
@@ -109,7 +119,7 @@ test [can] :
       expect_errors [bool] : true
       on_test [script] :
         create test.yaml.cfg4 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/test_data.yaml' into ^^.cfg4
+        put test.yaml.fixtures '/test_data.yaml' into ^^.cfg4
         tell test.yaml.cfg4 to load
         refute "expected load with no container to put false in it"
 
@@ -118,7 +128,7 @@ test [can] :
       expect_errors [bool] : true
       on_test [script] :
         create test.yaml.cfg5 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/test_data.yaml' into ^^.cfg5
+        put test.yaml.fixtures '/test_data.yaml' into ^^.cfg5
         tell test.yaml.cfg5 to load (test.yaml.no_such_container)
         refute "expected load into a missing container to put false in it"
 
@@ -127,7 +137,7 @@ test [can] :
       expect_errors [bool] : true
       on_test [script] :
         create test.yaml.cfg6 as yaml
-        put '/tmp/no_such_gloo_yaml_file.yaml' into ^^.cfg6
+        put test.yaml.tmp_dir '/no_such_gloo_yaml_file.yaml' into ^^.cfg6
         create test.yaml.data6 as can
         tell test.yaml.cfg6 to load (test.yaml.data6)
         refute "expected load of a missing file to put false in it"
@@ -136,7 +146,7 @@ test [can] :
       description [string] : a date in the file loads as text
       on_test [script] :
         create test.yaml.cfg7 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/dated.yaml' into ^^.cfg7
+        put test.yaml.fixtures '/dated.yaml' into ^^.cfg7
         create test.yaml.data7 as can
         create test.yaml.data7.date as string
         tell test.yaml.cfg7 to load (test.yaml.data7)
@@ -148,7 +158,7 @@ test [can] :
       expect_errors [bool] : true
       on_test [script] :
         create test.yaml.cfg8 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/nested.yaml' into ^^.cfg8
+        put test.yaml.fixtures '/nested.yaml' into ^^.cfg8
         create test.yaml.data8 as can
         create test.yaml.data8.server as string
         put 'unchanged' into test.yaml.data8.server
@@ -162,7 +172,7 @@ test [can] :
       description [string] : save creates a new file without reporting an error
       on_test [script] :
         create test.yaml.cfg9 as yaml
-        put '/tmp/gloo_yaml_new_file.yaml' into ^^.cfg9
+        put test.yaml.tmp_dir '/gloo_yaml_new_file.yaml' into ^^.cfg9
         create test.yaml.data9 as can
         create test.yaml.data9.title as string
         put 'New' into test.yaml.data9.title
@@ -190,7 +200,7 @@ test [can] :
       description [string] : a container child loads from a block, an array child from a list
       on_test [script] :
         create test.yaml.cfg11 as yaml
-        put '~/dev/gloo_core_libraries/gloo-yaml/test/fixtures/settings.yaml' into ^^.cfg11
+        put test.yaml.fixtures '/settings.yaml' into ^^.cfg11
         create test.yaml.st as can
         create test.yaml.st.server as can
         create test.yaml.st.server.host as string

@@ -7,12 +7,16 @@ load lib sqlite
 tests [can] :
   sqlite [can] :
 
-    # a scratch db under /tmp, created by the first query and removed
-    # at the end of the round-trip test
+    # a scratch db in the gloo tmp folder, created by the first query
+    # and removed at the end of the round-trip test (path set by on_load)
     conn [sqlite] :
-      database : /tmp/gloo_sqlite_test.db
+      database :
 
-    dbfile [file] : /tmp/gloo_sqlite_test.db
+    dbfile [file] :
+
+    on_load [script] :
+      put $.gloo_tmp '/gloo_sqlite_test.db' into ^.dbfile
+      put ^.dbfile into ^.conn.database
 
     make [query] :
       database [alias] : tests.sqlite.conn

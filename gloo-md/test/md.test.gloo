@@ -6,6 +6,13 @@ load lib md
 tests [can] :
   md [can] :
 
+    # The fixtures folder, next to this file (set by on_load).
+    fixtures [string] :
+
+    on_load [script] :
+      check ^ for source_dir
+      put it '/fixtures' into ^.fixtures
+
     src [markdown] :
     html [text] :
     note_src_file [file] :
@@ -77,8 +84,9 @@ tests [can] :
         # file rather than a literal.
         # The generic [file] type's own read message does not expand
         # '~' the way MdDoc#resolve_path does (it calls File.exist?
-        # on the raw value) - a real absolute path is needed here.
-        put '/Users/ecrane/dev/gloo_core_libraries/gloo-md/test/fixtures/note_extension.md' into ^^.note_src_file
+        # on the raw value) - a real absolute path is needed here,
+        # so it's built from the fixtures folder.
+        put tests.md.fixtures '/note_extension.md' into ^^.note_src_file
         tell ^^.note_src_file to read ( tests.md.note_src )
 
         tell ^^.note_src to render ( tests.md.html )
@@ -99,7 +107,7 @@ tests [can] :
       description [string] : an unknown extension is kept as plain text, with a warning
       expect_errors [bool] : true
       on_test [script] :
-        put '/Users/ecrane/dev/gloo_core_libraries/gloo-md/test/fixtures/unknown_extension.md' into ^^.ext_src_file
+        put tests.md.fixtures '/unknown_extension.md' into ^^.ext_src_file
         tell ^^.ext_src_file to read ( tests.md.ext_src )
         tell ^^.ext_src to render ( tests.md.html )
 
@@ -109,7 +117,7 @@ tests [can] :
     extension_at_the_end_renders [test] :
       description [string] : an extension block that ends the text, with no blank line after it, still renders
       on_test [script] :
-        put '/Users/ecrane/dev/gloo_core_libraries/gloo-md/test/fixtures/trailing_note.md' into ^^.ext_src_file
+        put tests.md.fixtures '/trailing_note.md' into ^^.ext_src_file
         tell ^^.ext_src_file to read ( tests.md.ext_src )
         tell ^^.ext_src to render ( tests.md.html )
 
