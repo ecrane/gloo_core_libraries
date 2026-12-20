@@ -20,6 +20,7 @@ class DesktopImage < Gloo::Core::Obj
 
   include DesktopScript
   include DesktopControl
+  include DesktopErrors
 
   KEYWORD = 'image'.freeze
   KEYWORD_SHORT = 'img'.freeze
@@ -91,8 +92,8 @@ class DesktopImage < Gloo::Core::Obj
   # window isn't open.
   #
   def msg_click
-    return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
-    return @engine.err( format( HIDDEN_ERR, pn ) ) unless shown?
+    return failed( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return failed( format( HIDDEN_ERR, pn ) ) unless shown?
 
     @view.click
   end

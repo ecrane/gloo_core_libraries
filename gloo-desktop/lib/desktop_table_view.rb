@@ -46,6 +46,7 @@ class DesktopTableView < Gloo::Core::Obj
 
   include DesktopScript
   include DesktopControl
+  include DesktopErrors
 
   KEYWORD = 'table_view'.freeze
   KEYWORD_SHORT = 'tblv'.freeze
@@ -140,9 +141,7 @@ class DesktopTableView < Gloo::Core::Obj
 
     name = name.to_s
     unless columns.any? { |n, _h| n == name }
-      @engine.err format( NOT_A_COLUMN_ERR, pn, name )
-      # Something went wrong, so it is false.
-      return @engine.heap.it.set_to( false )
+      return failed( format( NOT_A_COLUMN_ERR, pn, name ) )
     end
 
     sort_by_column( name )

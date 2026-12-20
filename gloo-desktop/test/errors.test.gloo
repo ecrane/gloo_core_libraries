@@ -1,0 +1,154 @@
+#
+# When a desktop message can't be done, it reports the error and it is
+# false (gloo's rule: Language, Syntax, It), so a script can tell.
+# Each test sets it to true first, so a message that leaves it alone
+# fails.
+#
+load lib desktop
+
+tests [can] :
+  errors [can] :
+
+    click_closed_button [test] :
+      description [string] : clicking a button whose window isn't open
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            go [button] :
+              label [string] : Go
+      on_test [script] :
+        tell ^.d to start
+        eval true
+        tell ^.w.content.elements.go to click
+        refute it
+        tell ^.d to stop
+
+    click_disabled_button [test] :
+      description [string] : clicking a disabled button
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            go [button] :
+              label [string] : Go
+              enabled [bool] : false
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.go to click
+        refute it
+        tell ^.d to stop
+
+    click_hidden_button [test] :
+      description [string] : clicking a hidden button
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            go [button] :
+              label [string] : Go
+              visible [bool] : false
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.go to click
+        refute it
+        tell ^.d to stop
+
+    click_closed_image [test] :
+      description [string] : clicking an image whose window isn't open
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            pic [image] :
+      on_test [script] :
+        tell ^.d to start
+        eval true
+        tell ^.w.content.elements.pic to click
+        refute it
+        tell ^.d to stop
+
+    click_closed_link [test] :
+      description [string] : clicking a link whose window isn't open
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            site [link] :
+              text [string] : Site
+              url [string] : https://example.com
+      on_test [script] :
+        tell ^.d to start
+        eval true
+        tell ^.w.content.elements.site to click
+        refute it
+        tell ^.d to stop
+
+    click_link_with_no_url [test] :
+      description [string] : clicking a link that has no url
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            site [link] :
+              text [string] : Site
+              url [string] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.site to click
+        refute it
+        tell ^.d to stop
+
+    click_menu_item_not_running [test] :
+      description [string] : clicking a menu item when the desktop isn't running
+      expect_errors [bool] : true
+      item [mitem] :
+        label [string] : Info
+      on_test [script] :
+        eval true
+        tell ^.item to click
+        refute it
+
+    open_window_not_running [test] :
+      description [string] : opening a window when the desktop isn't running
+      expect_errors [bool] : true
+      w [window] :
+      on_test [script] :
+        eval true
+        tell ^.w to open
+        refute it
+
+    start_twice [test] :
+      description [string] : starting the desktop when it is already running
+      expect_errors [bool] : true
+      d [desktop] :
+      on_test [script] :
+        tell ^.d to start
+        eval true
+        tell ^.d to start
+        refute it
+        tell ^.d to stop
+
+    first_window_not_a_window [test] :
+      description [string] : starting with a first_window that isn't a window
+      expect_errors [bool] : true
+      d [desktop] :
+        first_window [alias] : tests.errors.first_window_not_a_window.plain
+      plain [string] : not a window
+      on_test [script] :
+        eval true
+        tell ^.d to start
+        refute it
+        tell ^.d to stop

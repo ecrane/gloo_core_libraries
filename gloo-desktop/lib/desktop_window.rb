@@ -19,6 +19,7 @@
 class DesktopWindow < Gloo::Core::Obj
 
   include DesktopScript
+  include DesktopErrors
 
   KEYWORD = 'window'.freeze
   KEYWORD_SHORT = 'win'.freeze
@@ -191,7 +192,7 @@ class DesktopWindow < Gloo::Core::Obj
     return @view.to_front if open?
 
     desktop = DesktopApp.running( @engine )
-    return @engine.err( format( NOT_RUNNING_ERR, pn ) ) unless desktop
+    return failed( format( NOT_RUNNING_ERR, pn ) ) unless desktop
 
     run_desktop_script ON_OPEN
     # on_open may have opened it already (eg. tell ^ to open).

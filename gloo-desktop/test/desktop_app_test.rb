@@ -281,8 +281,10 @@ class DesktopAppTest < BaseEngineTest
   def test_start_in_script_mode_is_an_error
     create_counting_desktop
     in_mode Gloo::App::Mode::SCRIPT
+    run_cmd 'eval true'
     errors = capture_errors { run_cmd 'tell d to start' }
     assert_equal 1, errors.size
+    assert_equal false, @engine.heap.it.value
     assert errors.first.include?( "gloo --app" )
     assert_equal 0, start_count
     assert_equal 'interpreter', @engine.running_app.kind
@@ -290,14 +292,18 @@ class DesktopAppTest < BaseEngineTest
 
   def test_start_after_the_loop_has_run_is_an_error
     create_counting_desktop
+    run_cmd 'eval true'
     errors = capture_errors { start_with( BlockingBackend.new( loop_ran: true ) ) }
     assert_equal [ DesktopApp::LOOP_RAN_ERR ], errors
+    assert_equal false, @engine.heap.it.value
     assert_equal 0, start_count
   end
 
   def test_start_without_the_toolkit_is_an_error
     create_counting_desktop
+    run_cmd 'eval true'
     errors = capture_errors { start_with( BlockingBackend.new( available: false ) ) }
+    assert_equal false, @engine.heap.it.value
     assert_equal 1, errors.size
     assert errors.first.include?( 'no wx here' )
     assert_equal 0, start_count

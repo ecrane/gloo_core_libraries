@@ -41,6 +41,7 @@ Gem::Specification.new do |spec|
     "lib/desktop_menu_item.rb",
     "lib/desktop_divider.rb",
     "lib/desktop_script.rb",
+    "lib/desktop_errors.rb",
     "lib/desktop_prompt.rb",
     "lib/desktop_backend.rb",
     "lib/desktop_backend/wx_backend.rb",

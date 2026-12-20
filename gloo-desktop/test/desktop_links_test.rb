@@ -181,8 +181,10 @@ class DesktopLinksTest < BaseEngineTest
     open_app
     backend = DesktopApp.running( @engine ).backend
     def backend.open_url( _url ) = false
+    run_cmd 'eval true'
     errors = capture_errors { run_cmd 'tell w.content.elements.site to click' }
     assert_equal 1, errors.size
+    assert_equal false, @engine.heap.it.value
     assert_includes errors.first, "the browser didn't open 'https://www.ruby-lang.org'"
   end
 

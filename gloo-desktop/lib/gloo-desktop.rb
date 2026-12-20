@@ -6,6 +6,7 @@
 require 'desktop_backend'
 require 'desktop_prompt'
 require 'desktop_script'
+require 'desktop_errors'
 require 'desktop_control'
 require 'desktop_style'
 require 'desktop_bindings'

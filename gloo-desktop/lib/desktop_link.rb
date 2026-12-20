@@ -16,6 +16,7 @@
 class DesktopLink < Gloo::Core::Obj
 
   include DesktopControl
+  include DesktopErrors
 
   KEYWORD = 'link'.freeze
   KEYWORD_SHORT = 'link'.freeze
@@ -97,8 +98,8 @@ class DesktopLink < Gloo::Core::Obj
   # error if its window isn't open.
   #
   def msg_click
-    return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
-    return @engine.err( format( HIDDEN_ERR, pn ) ) unless shown?
+    return failed( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return failed( format( HIDDEN_ERR, pn ) ) unless shown?
 
     @view.click
   end
@@ -109,12 +110,12 @@ class DesktopLink < Gloo::Core::Obj
   #
   def open_url
     url = url_value
-    return @engine.err( format( NO_URL_ERR, pn ) ) if url.empty?
+    return failed( format( NO_URL_ERR, pn ) ) if url.empty?
 
     desktop = DesktopApp.running( @engine )
     return if desktop&.backend&.open_url( url )
 
-    @engine.err format( NOT_OPENED_ERR, pn, url )
+    failed format( NOT_OPENED_ERR, pn, url )
   end
 
 

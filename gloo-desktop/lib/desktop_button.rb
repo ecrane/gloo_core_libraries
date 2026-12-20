@@ -11,6 +11,7 @@ class DesktopButton < Gloo::Core::Obj
 
   include DesktopScript
   include DesktopControl
+  include DesktopErrors
 
   KEYWORD = 'button'.freeze
   KEYWORD_SHORT = 'btn'.freeze
@@ -94,9 +95,9 @@ class DesktopButton < Gloo::Core::Obj
   # either).
   #
   def msg_click
-    return @engine.err( format( NOT_OPEN_ERR, pn ) ) unless @view
-    return @engine.err( format( HIDDEN_ERR, pn ) ) unless shown?
-    return @engine.err( format( DISABLED_ERR, pn ) ) unless enabled? && panels_enabled?
+    return failed( format( NOT_OPEN_ERR, pn ) ) unless @view
+    return failed( format( HIDDEN_ERR, pn ) ) unless shown?
+    return failed( format( DISABLED_ERR, pn ) ) unless enabled? && panels_enabled?
 
     @view.click
   end

@@ -20,6 +20,7 @@ class DesktopApp < Gloo::Core::Obj
   # A desktop is an app: started, it's the running app (code, name).
   include Gloo::Core::AppObj
   include DesktopScript
+  include DesktopErrors
 
   KEYWORD = 'desktop'.freeze
   KEYWORD_SHORT = 'desktop'.freeze
@@ -164,11 +165,11 @@ class DesktopApp < Gloo::Core::Obj
   #
   def msg_start
     return script_mode_err if @engine.mode == Gloo::App::Mode::SCRIPT
-    return @engine.err( ALREADY_RUNNING_ERR ) if running_app?
+    return failed( ALREADY_RUNNING_ERR ) if running_app?
 
     backend = DesktopBackend.create( @engine )
-    return @engine.err( LOOP_RAN_ERR ) if backend.loop_ran?
-    return @engine.err( format( UNAVAILABLE_ERR, backend.unavailable_reason ) ) unless backend.available?
+    return failed( LOOP_RAN_ERR ) if backend.loop_ran?
+    return failed( format( UNAVAILABLE_ERR, backend.unavailable_reason ) ) unless backend.available?
 
     @backend = backend
     start_as_running_app
@@ -438,7 +439,7 @@ class DesktopApp < Gloo::Core::Obj
 
     window = find_child_resolve_alias( FIRST_WINDOW )
     unless window.is_a?( DesktopWindow )
-      return @engine.err( format( NOT_A_WINDOW_ERR, find_child( FIRST_WINDOW ).value ) )
+      return failed( format( NOT_A_WINDOW_ERR, find_child( FIRST_WINDOW ).value ) )
     end
 
     window.open_window
@@ -450,7 +451,7 @@ class DesktopApp < Gloo::Core::Obj
   # with the command that runs the app, instead of starting.
   #
   def script_mode_err
-    @engine.err format( NOT_IN_SCRIPT_MODE_ERR, app_folder )
+    failed format( NOT_IN_SCRIPT_MODE_ERR, app_folder )
   end
 
   #

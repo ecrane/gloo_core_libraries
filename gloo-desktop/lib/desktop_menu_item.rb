@@ -10,6 +10,7 @@ class DesktopMenuItem < Gloo::Core::Obj
 
   include DesktopScript
   include DesktopMenuPart
+  include DesktopErrors
 
   KEYWORD = 'menu_item'.freeze
   KEYWORD_SHORT = 'mitem'.freeze
@@ -106,8 +107,8 @@ class DesktopMenuItem < Gloo::Core::Obj
   #
   def msg_click
     desktop = DesktopApp.running( @engine )
-    return @engine.err( format( NOT_RUNNING_ERR, pn ) ) unless desktop
-    return @engine.err( format( DISABLED_ERR, pn ) ) unless choosable?
+    return failed( format( NOT_RUNNING_ERR, pn ) ) unless desktop
+    return failed( format( DISABLED_ERR, pn ) ) unless choosable?
 
     desktop.backend.choose( self )
   end
