@@ -166,7 +166,7 @@ class Test < Gloo::Core::Obj
           basic [can] :
 
             on_load [script] :
-              log 'Include functionality for all test in on_load' (debug)
+              log 'Include functionality for all test in on_load' as debug
 
             assert_noop [test] :
               description [string] : Assert no operation

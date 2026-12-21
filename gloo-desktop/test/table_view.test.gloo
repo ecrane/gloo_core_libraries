@@ -55,11 +55,11 @@ tests [can] :
       on_test [script] :
         tell ^.d to start
         tell ^.w to open
-        tell ^.data to add_new ('can')
+        tell ^.data to add_new 'can'
         eval ^.w.content.elements.table.shown_count = 2
         assert "expected shown_count to follow the add"
-        tell ^.data to remove_at (0)
-        tell ^.data to remove_at (0)
+        tell ^.data to remove_at 0
+        tell ^.data to remove_at 0
         eval ^.w.content.elements.table.shown_count = 0
         assert "expected shown_count to follow the removes"
         tell ^.d to stop
@@ -111,7 +111,7 @@ tests [can] :
         assert "expected on_select to run once"
         eval ^.w.content.elements.table.selected.title = 'Dune'
         assert "expected selected to point at Dune"
-        tell ^.data to remove_at (1)
+        tell ^.data to remove_at 1
         eval ^.picks = 2
         assert "expected removing the selected row to clear it and run on_select"
         tell ^.d to stop
@@ -138,7 +138,7 @@ tests [can] :
       on_test [script] :
         tell ^.d to start
         tell ^.w to open
-        tell ^.w.content.elements.table to sort ('title')
+        tell ^.w.content.elements.table to sort 'title'
         tell ^.w.content.elements.table to open
         eval ^.opened = 'Emma'
         assert "expected the sort to keep Emma selected, and open to run on_open"
@@ -157,7 +157,7 @@ tests [can] :
       on_test [script] :
         tell ^.d to start
         tell ^.w to open
-        tell ^.w.content.elements.table to sort ('isbn')
+        tell ^.w.content.elements.table to sort 'isbn'
         refute it
         tell ^.d to stop
 

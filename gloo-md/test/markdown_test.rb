@@ -58,7 +58,7 @@ class MarkdownTest < BaseEngineTest
   def test_render_with_a_destination_puts_true_in_it
     create_md '# Hello'
     @engine.parser.parse_immediate( 'create h as string' ).run
-    @engine.parser.parse_immediate( 'tell m to render (h)' ).run
+    @engine.parser.parse_immediate( 'tell m to render h' ).run
 
     assert_equal true, @engine.heap.it.value
     assert_includes @engine.heap.root.find_child( 'h' ).value, '<h1>Hello</h1>'
@@ -69,7 +69,7 @@ class MarkdownTest < BaseEngineTest
   #
   def test_render_to_a_missing_destination_is_an_error
     create_md '# Hello'
-    @engine.parser.parse_immediate( 'tell m to render (no_such_obj)' ).run
+    @engine.parser.parse_immediate( 'tell m to render no_such_obj' ).run
 
     assert_equal Gloo::Core::NotFound.object( 'no_such_obj' ), @engine.heap.error.value
     assert_equal false, @engine.heap.it.value

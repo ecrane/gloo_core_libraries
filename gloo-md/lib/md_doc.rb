@@ -303,9 +303,9 @@ class MdDoc < Gloo::Core::Obj
             show note.doc.body
 
             # A list (eg. author:) is an array.
-            tell note.doc.frontmatter.author to join (', ')
+            tell note.doc.frontmatter.author to join ', '
             show it
-            tell note.doc.frontmatter.author to add ('[[New Author]]')
+            tell note.doc.frontmatter.author to add '[[New Author]]'
             tell note.doc to write
       EXAMPLES
     }

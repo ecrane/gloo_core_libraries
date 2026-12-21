@@ -203,7 +203,7 @@ class DesktopButton < Gloo::Core::Obj
           label [string] : Kairos Rule
           look [string] : link
           on_click [script] :
-            tell books.book to open ( book_path )
+            tell books.book to open book_path
       EXAMPLES
     }
   end

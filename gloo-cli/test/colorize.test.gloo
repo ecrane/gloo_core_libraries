@@ -28,10 +28,10 @@ test [can] :
       description [string] : colorize responds to expected messages
       on_test [script] :
         create test.colorize.col as colorize
-        check ^^.col for responds_to? ('run')
+        check ^^.col for responds_to? 'run'
         assert "expected colorize to respond to run"
 
-        check ^^.col for responds_to? ('unload')
+        check ^^.col for responds_to? 'unload'
         assert "expected colorize to respond to unload"
 
     adds_children_on_create [test] :
@@ -47,8 +47,8 @@ test [can] :
         run ^^.line
         put it into test.colorize.captured
 
-        check ^^.captured for substring? ( "hello" )
+        check ^^.captured for substring? "hello"
         assert "expected the first child's text in the assembled line"
 
-        check ^^.captured for substring? ( "world" )
+        check ^^.captured for substring? "world"
         assert "expected the second child's text in the assembled line"

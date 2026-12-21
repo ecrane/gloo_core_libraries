@@ -23,13 +23,13 @@ test [can] :
       description [string] : prompt responds to expected messages
       on_test [script] :
         create test.prompt.p as ask
-        check ^^.p for responds_to? ('run')
+        check ^^.p for responds_to? 'run'
         assert "expected prompt to respond to run"
 
-        check ^^.p for responds_to? ('multiline')
+        check ^^.p for responds_to? 'multiline'
         assert "expected prompt to respond to multiline"
 
-        check ^^.p for responds_to? ('unload')
+        check ^^.p for responds_to? 'unload'
         assert "expected prompt to respond to unload"
 
     adds_children_on_create [test] :

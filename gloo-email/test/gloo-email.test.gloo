@@ -50,7 +50,7 @@ tests [can] :
         on_test [script] :
           create tests.gloo-email.lib_obj_verbs.msg3 as email
 
-          tell tests.gloo-email.lib_obj_verbs.msg3 to send (tests.gloo-email.lib_obj_verbs.no_smtp)
+          tell tests.gloo-email.lib_obj_verbs.msg3 to send tests.gloo-email.lib_obj_verbs.no_smtp
           refute "expected it to be false when the email_smtp doesn't exist"
 
       send_with_something_else [test] :
@@ -60,7 +60,7 @@ tests [can] :
           create tests.gloo-email.lib_obj_verbs.smtp4 as email_smtp
           create tests.gloo-email.lib_obj_verbs.not_email as string
 
-          tell tests.gloo-email.lib_obj_verbs.smtp4 to send (tests.gloo-email.lib_obj_verbs.not_email)
+          tell tests.gloo-email.lib_obj_verbs.smtp4 to send tests.gloo-email.lib_obj_verbs.not_email
           refute "expected it to be false when the message isn't an email"
 
       send_without_a_message_error [test] :
@@ -72,7 +72,7 @@ tests [can] :
           tell tests.gloo-email.lib_obj_verbs.smtp5 to send
           put error into tests.gloo-email.lib_obj_verbs.err_msg
 
-          eval tests.gloo-email.lib_obj_verbs.err_msg = "Missing the email message! eg. tell smtp5 to send (my.email)"
+          eval tests.gloo-email.lib_obj_verbs.err_msg = "Missing the email message! eg. tell smtp5 to send my.email"
           assert "expected the missing-message error"
 
       send_to_nothing_error [test] :
@@ -81,7 +81,7 @@ tests [can] :
         on_test [script] :
           create tests.gloo-email.lib_obj_verbs.msg4 as email
 
-          tell tests.gloo-email.lib_obj_verbs.msg4 to send (tests.gloo-email.lib_obj_verbs.no_smtp)
+          tell tests.gloo-email.lib_obj_verbs.msg4 to send tests.gloo-email.lib_obj_verbs.no_smtp
           put error into tests.gloo-email.lib_obj_verbs.err_msg
 
           eval tests.gloo-email.lib_obj_verbs.err_msg = "Object 'tests.gloo-email.lib_obj_verbs.no_smtp' was not found."
@@ -94,7 +94,7 @@ tests [can] :
           create tests.gloo-email.lib_obj_verbs.smtp6 as email_smtp
           create tests.gloo-email.lib_obj_verbs.not_email2 as string
 
-          tell tests.gloo-email.lib_obj_verbs.smtp6 to send (tests.gloo-email.lib_obj_verbs.not_email2)
+          tell tests.gloo-email.lib_obj_verbs.smtp6 to send tests.gloo-email.lib_obj_verbs.not_email2
           put error into tests.gloo-email.lib_obj_verbs.err_msg
 
           eval tests.gloo-email.lib_obj_verbs.err_msg = "'tests.gloo-email.lib_obj_verbs.not_email2' is not an email message."
@@ -105,10 +105,10 @@ tests [can] :
         on_test [script] :
           create tests.gloo-email.lib_obj_verbs.smtp as email_smtp
 
-          check ^^.smtp for responds_to? ('send')
+          check ^^.smtp for responds_to? 'send'
           assert "expected email_smtp to respond to send"
 
-          check ^^.smtp for responds_to? ('unload')
+          check ^^.smtp for responds_to? 'unload'
           assert "expected email_smtp to respond to unload"
 
       email_smtp_default_children [test] :
@@ -133,10 +133,10 @@ tests [can] :
         on_test [script] :
           create tests.gloo-email.lib_obj_verbs.imap as email_imap
 
-          check ^^.imap for responds_to? ('fetch')
+          check ^^.imap for responds_to? 'fetch'
           assert "expected email_imap to respond to fetch"
 
-          check ^^.imap for responds_to? ('unload')
+          check ^^.imap for responds_to? 'unload'
           assert "expected email_imap to respond to unload"
 
       email_imap_default_children [test] :
@@ -155,10 +155,10 @@ tests [can] :
         on_test [script] :
           create tests.gloo-email.lib_obj_verbs.msg as email
 
-          check ^^.msg for responds_to? ('send')
+          check ^^.msg for responds_to? 'send'
           assert "expected email msg to respond to send"
 
-          check ^^.msg for responds_to? ('unload')
+          check ^^.msg for responds_to? 'unload'
           assert "expected email msg to respond to unload"
 
       email_msg_default_children [test] :

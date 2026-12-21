@@ -486,8 +486,8 @@ class MdDocTest < BaseEngineTest
 
   def test_an_edited_list_is_written_back
     data, = book do
-      @engine.parser.parse_immediate( "tell d.frontmatter.author to add ('[[Someone]]')" ).run
-      @engine.parser.parse_immediate( "tell d.frontmatter.tags to add ('security')" ).run
+      @engine.parser.parse_immediate( "tell d.frontmatter.author to add '[[Someone]]'" ).run
+      @engine.parser.parse_immediate( "tell d.frontmatter.tags to add 'security'" ).run
       @engine.parser.parse_immediate( "put '2027' into d.frontmatter.editions.1.year" ).run
       @engine.parser.parse_immediate( "put 'Pearson' into d.frontmatter.series.name" ).run
     end

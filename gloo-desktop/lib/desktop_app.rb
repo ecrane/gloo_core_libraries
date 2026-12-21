@@ -523,7 +523,7 @@ class DesktopApp < Gloo::Core::Obj
             name [string] : Hello
             first_window [alias] : hello
             on_start [script] :
-              log 'Hello started' (info)
+              log 'Hello started' as info
             on_last_window [script] :
               tell app.desktop to stop
       EXAMPLES

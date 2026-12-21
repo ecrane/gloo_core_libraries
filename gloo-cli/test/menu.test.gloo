@@ -17,10 +17,10 @@ test [can] :
       description [string] : menu responds to expected messages
       on_test [script] :
         create test.menu.m as menu
-        check ^^.m for responds_to? ('run')
+        check ^^.m for responds_to? 'run'
         assert "expected menu to respond to run"
 
-        check ^^.m for responds_to? ('unload')
+        check ^^.m for responds_to? 'unload'
         assert "expected menu to respond to unload"
 
     adds_children_on_create [test] :

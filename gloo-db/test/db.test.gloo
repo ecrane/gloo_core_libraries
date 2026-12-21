@@ -34,10 +34,10 @@ tests [can] :
       on_test [script] :
         create tests.db.q as query
 
-        check ^^.q for responds_to? ('run')
+        check ^^.q for responds_to? 'run'
         assert "expected query to respond to run"
 
-        check ^^.q for responds_to? ('unload')
+        check ^^.q for responds_to? 'unload'
         assert "expected query to respond to unload"
 
     query_default_children [test] :
@@ -65,13 +65,13 @@ tests [can] :
       on_test [script] :
         create tests.db.t as table
 
-        check ^^.t for responds_to? ('show')
+        check ^^.t for responds_to? 'show'
         assert "expected table to respond to show"
 
-        check ^^.t for responds_to? ('render')
+        check ^^.t for responds_to? 'render'
         assert "expected table to respond to render"
 
-        check ^^.t for responds_to? ('unload')
+        check ^^.t for responds_to? 'unload'
         assert "expected table to respond to unload"
 
     table_default_children [test] :

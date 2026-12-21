@@ -530,7 +530,7 @@ class DesktopTableView < Gloo::Core::Obj
       ],
       :messages => [
         'reload — Read the rows again from data, after a change inside a row (which the table doesn\'t follow). shown_count follows.',
-        'sort ({column}) — Sort by a column (its name in headers), as clicking its heading does: again to reverse.',
+        'sort {column} — Sort by a column (its name in headers), as clicking its heading does: again to reverse.',
         'open — Open the selected row, as a double-click does: on_open runs. Nothing with no row selected.',
         'hide — Hide the table.',
         'show — Show it again.'

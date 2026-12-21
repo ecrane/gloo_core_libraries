@@ -67,10 +67,10 @@ tests [can] :
       description [string] : The sqlite object can verify
       on_test [script] :
         create tests.sqlite.db as sqlite
-        check ^^.db for responds_to? ('verify')
+        check ^^.db for responds_to? 'verify'
         assert 'expected sqlite to be able to verify'
 
-        check ^^.db for responds_to? ('unload')
+        check ^^.db for responds_to? 'unload'
         assert 'expected sqlite to be able to unload'
 
     default_children [test] :

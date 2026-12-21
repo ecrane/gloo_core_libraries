@@ -39,32 +39,32 @@ tests [can] :
         description [string] : confirm that objects can be run
         on_test [script] :
           create tests.gloo-cli.lib_objects.a as ask
-          check ^^.a for responds_to? ('run')
+          check ^^.a for responds_to? 'run'
           assert "expected to run a prompt"
 
           create tests.gloo-cli.lib_objects.c as confirm
-          check ^^.c for responds_to? ('run')
+          check ^^.c for responds_to? 'run'
           assert "expected to run a confirmation"
 
       shell_msgs [test] :
         description [string] : confirm that shell and command respond to their messages
         on_test [script] :
           create tests.gloo-cli.lib_objects.s as shell
-          check ^^.s for responds_to? ('start')
+          check ^^.s for responds_to? 'start'
           assert "expected shell to respond to start"
 
-          check ^^.s for responds_to? ('stop')
+          check ^^.s for responds_to? 'stop'
           assert "expected shell to respond to stop"
 
           create tests.gloo-cli.lib_objects.cmd as command
-          check ^^.cmd for responds_to? ('register')
+          check ^^.cmd for responds_to? 'register'
           assert "expected command to respond to register"
 
       colorize_msgs [test] :
         description [string] : confirm that colorize responds to its messages
         on_test [script] :
           create tests.gloo-cli.lib_objects.col as colorize
-          check ^^.col for responds_to? ('run')
+          check ^^.col for responds_to? 'run'
           assert "expected colorize to respond to run"
 
       shell_default_children [test] :

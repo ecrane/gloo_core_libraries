@@ -178,7 +178,7 @@ class Command < Gloo::Core::Obj
   #
   def param_shell
     unless @params&.token_count&.positive?
-      @engine.syntax_err "Missing the shell to register with! eg. tell #{name} to register (my.shell)"
+      @engine.syntax_err "Missing the shell to register with! eg. tell #{name} to register my.shell"
       return nil
     end
 
@@ -268,7 +268,7 @@ class Command < Gloo::Core::Obj
         'options_key (string) — Optional. The shell context key that options gets registered under.'
       ],
       :messages => [
-        'register ({shell.path}) — Register this command with the given shell object, adding it to that shell\'s command tree. A parameter is required: the path to the shell. It is an error if it doesn\'t exist or isn\'t a shell.'
+        'register {shell.path} — Register this command with the given shell object, adding it to that shell\'s command tree. A parameter is required: the path to the shell. It is an error if it doesn\'t exist or isn\'t a shell.'
       ],
     }
   end

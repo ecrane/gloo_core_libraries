@@ -141,7 +141,7 @@ count [label] :
   text [alias] : catalog.content.elements.table.shown_count
 ```
 
-With `data` an array, the table follows its adds and removes (`tell books.all to add_new ('can')`) without being told. A change inside a row isn't followed: `tell … to reload` after one. Sorting is the table's own order, never the data's; blanks go last both ways. The selection stays on the same row across a reload, sort or search, with `selected` pointed at its new path; when its row is removed or hidden by the search, it's cleared. The table never moves the selection by itself: a script points `selected` at a row to select it.
+With `data` an array, the table follows its adds and removes (`tell books.all to add_new 'can'`) without being told. A change inside a row isn't followed: `tell … to reload` after one. Sorting is the table's own order, never the data's; blanks go last both ways. The selection stays on the same row across a reload, sort or search, with `selected` pointed at its new path; when its row is removed or hidden by the search, it's cleared. The table never moves the selection by itself: a script points `selected` at a row to select it.
 
 ## Requirements
 

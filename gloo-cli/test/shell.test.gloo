@@ -23,13 +23,13 @@ test [can] :
       description [string] : shell responds to expected messages
       on_test [script] :
         create test.shell.sh as shell
-        check ^^.sh for responds_to? ('start')
+        check ^^.sh for responds_to? 'start'
         assert "expected shell to respond to start"
 
-        check ^^.sh for responds_to? ('stop')
+        check ^^.sh for responds_to? 'stop'
         assert "expected shell to respond to stop"
 
-        check ^^.sh for responds_to? ('unload')
+        check ^^.sh for responds_to? 'unload'
         assert "expected shell to respond to unload"
 
     adds_children_on_create [test] :

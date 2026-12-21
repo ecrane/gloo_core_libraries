@@ -145,7 +145,7 @@ class DesktopTableViewTest < BaseEngineTest
 
   def test_adding_to_the_array_reloads_the_rows
     open_app
-    run_cmd "tell books.all to add_new ('can')"
+    run_cmd "tell books.all to add_new 'can'"
     assert_equal 3, control( 'table' ).settings[ :rows ].size
     assert_equal 3, shown_count
     assert_equal '3', control( 'after' ).settings[ :text ]
@@ -153,7 +153,7 @@ class DesktopTableViewTest < BaseEngineTest
 
   def test_removing_from_the_array_reloads_the_rows
     open_app
-    run_cmd 'tell books.all to remove_at (0)'
+    run_cmd 'tell books.all to remove_at 0'
     assert_equal [ [ 'Dune', 'Frank Herbert' ] ], control( 'table' ).settings[ :rows ]
     assert_equal '1', control( 'before' ).settings[ :text ]
   end
@@ -176,7 +176,7 @@ class DesktopTableViewTest < BaseEngineTest
   def test_reload_with_the_window_closed_sets_shown_count
     open_app
     run_cmd 'tell w to close'
-    run_cmd "tell books.all to add_new ('can')"
+    run_cmd "tell books.all to add_new 'can'"
     run_cmd "tell #{TABLE} to reload"
     assert_equal 3, shown_count
   end
@@ -318,7 +318,7 @@ class DesktopTableViewTest < BaseEngineTest
   def test_an_add_before_it_keeps_the_same_row_at_its_new_path
     open_app SORTING
     control( 'table' ).select_row( 2 )
-    run_cmd "tell books.all to insert_at (0 'x')"
+    run_cmd "tell books.all to insert_at 0 'x'"
     assert_equal 'books.all.3', obj( TABLE ).find_child( 'selected' ).value
     assert_equal 'Anathem', obj( "#{TABLE}.selected.title" ).value
     assert_equal 3, control( 'table' ).settings[ :selected ]
@@ -328,7 +328,7 @@ class DesktopTableViewTest < BaseEngineTest
   def test_a_remove_before_it_keeps_the_same_row
     open_app SORTING
     control( 'table' ).select_row( 2 )
-    run_cmd 'tell books.all to remove_at (0)'
+    run_cmd 'tell books.all to remove_at 0'
     assert_equal 'Anathem', obj( "#{TABLE}.selected.title" ).value
     assert_equal 1, obj( 'selects' ).value
   end
@@ -336,7 +336,7 @@ class DesktopTableViewTest < BaseEngineTest
   def test_removing_the_selected_row_clears_it_and_runs_on_select
     open_app SORTING
     control( 'table' ).select_row( 1 )
-    run_cmd 'tell books.all to remove_at (1)'
+    run_cmd 'tell books.all to remove_at 1'
     assert_equal '', obj( TABLE ).find_child( 'selected' ).value
     assert_nil control( 'table' ).settings[ :selected ]
     assert_equal 2, obj( 'selects' ).value

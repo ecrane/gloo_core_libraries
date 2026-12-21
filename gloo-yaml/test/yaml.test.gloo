@@ -49,13 +49,13 @@ test [can] :
       on_test [script] :
         create test.yaml.y2 as yaml
 
-        check ^^.y2 for responds_to? ('load')
+        check ^^.y2 for responds_to? 'load'
         assert "expected yaml to respond to load"
 
-        check ^^.y2 for responds_to? ('save')
+        check ^^.y2 for responds_to? 'save'
         assert "expected yaml to respond to save"
 
-        check ^^.y2 for responds_to? ('unload')
+        check ^^.y2 for responds_to? 'unload'
         assert "expected yaml to respond to unload"
 
     load_fields [test] :
@@ -68,7 +68,7 @@ test [can] :
         create test.yaml.data.title as string
         create test.yaml.data.state as string
 
-        tell test.yaml.cfg to load (test.yaml.data)
+        tell test.yaml.cfg to load test.yaml.data
 
         eval test.yaml.data.title = 'Test Title'
         assert "expected title to be loaded from yaml file"
@@ -86,23 +86,23 @@ test [can] :
         create test.yaml.data2 as can
         create test.yaml.data2.title as string
         create test.yaml.data2.state as string
-        tell test.yaml.cfg2 to load (test.yaml.data2)
+        tell test.yaml.cfg2 to load test.yaml.data2
 
         # Update state and save
         put 'saved' into test.yaml.data2.state
-        tell test.yaml.cfg2 to save (test.yaml.data2)
+        tell test.yaml.cfg2 to save test.yaml.data2
 
         # Reload and verify the update was persisted
         create test.yaml.verify as can
         create test.yaml.verify.state as string
-        tell test.yaml.cfg2 to load (test.yaml.verify)
+        tell test.yaml.cfg2 to load test.yaml.verify
 
         eval test.yaml.verify.state = 'saved'
         assert "expected saved state to be persisted to yaml file"
 
         # Restore original value
         put 'active' into test.yaml.data2.state
-        tell test.yaml.cfg2 to save (test.yaml.data2)
+        tell test.yaml.cfg2 to save test.yaml.data2
 
     load_puts_true_in_it [test] :
       description [string] : a successful load puts true in it
@@ -111,7 +111,7 @@ test [can] :
         put test.yaml.fixtures '/test_data.yaml' into ^^.cfg3
         create test.yaml.data3 as can
         create test.yaml.data3.title as string
-        tell test.yaml.cfg3 to load (test.yaml.data3)
+        tell test.yaml.cfg3 to load test.yaml.data3
         assert "expected load to put true in it"
 
     load_with_no_container_is_an_error [test] :
@@ -129,7 +129,7 @@ test [can] :
       on_test [script] :
         create test.yaml.cfg5 as yaml
         put test.yaml.fixtures '/test_data.yaml' into ^^.cfg5
-        tell test.yaml.cfg5 to load (test.yaml.no_such_container)
+        tell test.yaml.cfg5 to load test.yaml.no_such_container
         refute "expected load into a missing container to put false in it"
 
     load_a_missing_file_is_an_error [test] :
@@ -139,7 +139,7 @@ test [can] :
         create test.yaml.cfg6 as yaml
         put test.yaml.tmp_dir '/no_such_gloo_yaml_file.yaml' into ^^.cfg6
         create test.yaml.data6 as can
-        tell test.yaml.cfg6 to load (test.yaml.data6)
+        tell test.yaml.cfg6 to load test.yaml.data6
         refute "expected load of a missing file to put false in it"
 
     load_a_date [test] :
@@ -149,7 +149,7 @@ test [can] :
         put test.yaml.fixtures '/dated.yaml' into ^^.cfg7
         create test.yaml.data7 as can
         create test.yaml.data7.date as string
-        tell test.yaml.cfg7 to load (test.yaml.data7)
+        tell test.yaml.cfg7 to load test.yaml.data7
         eval test.yaml.data7.date = '2026-10-01'
         assert "expected the date to load as 2026-10-01"
 
@@ -163,7 +163,7 @@ test [can] :
         create test.yaml.data8.server as string
         put 'unchanged' into test.yaml.data8.server
         create test.yaml.data8.title as string
-        tell test.yaml.cfg8 to load (test.yaml.data8)
+        tell test.yaml.cfg8 to load test.yaml.data8
 
         eval test.yaml.data8.server = 'unchanged'
         assert "expected the nested block to leave its child unchanged"
@@ -176,7 +176,7 @@ test [can] :
         create test.yaml.data9 as can
         create test.yaml.data9.title as string
         put 'New' into test.yaml.data9.title
-        tell test.yaml.cfg9 to save (test.yaml.data9)
+        tell test.yaml.cfg9 to save test.yaml.data9
 
         check test.yaml.new_file for exists?
         assert "expected save to create the file"
@@ -191,7 +191,7 @@ test [can] :
         put '/no/such/folder/gloo_yaml.yaml' into ^^.cfg10
         create test.yaml.data10 as can
         create test.yaml.data10.title as string
-        tell test.yaml.cfg10 to save (test.yaml.data10)
+        tell test.yaml.cfg10 to save test.yaml.data10
         eval ^^.err_fired = true
         assert "expected a failed save to fire on_error"
 
@@ -205,12 +205,12 @@ test [can] :
         create test.yaml.st.server as can
         create test.yaml.st.server.host as string
         create test.yaml.st.hosts as array
-        tell test.yaml.cfg11 to load (test.yaml.st)
+        tell test.yaml.cfg11 to load test.yaml.st
 
         eval test.yaml.st.server.host = 'localhost'
         assert "expected the nested host"
-        tell test.yaml.st.hosts to join ( ',' )
+        tell test.yaml.st.hosts to join ','
         eval it = 'alpha,beta'
         assert "expected the list as an array"
-        tell test.yaml.st.server to child_exists ( 'port' )
+        tell test.yaml.st.server to child_exists 'port'
         refute "expected only the children that were declared"

@@ -17,10 +17,10 @@ test [can] :
       description [string] : confirm responds to expected messages
       on_test [script] :
         create test.confirm.c as confirm
-        check ^^.c for responds_to? ('run')
+        check ^^.c for responds_to? 'run'
         assert "expected confirm to respond to run"
 
-        check ^^.c for responds_to? ('unload')
+        check ^^.c for responds_to? 'unload'
         assert "expected confirm to respond to unload"
 
     adds_children_on_create [test] :

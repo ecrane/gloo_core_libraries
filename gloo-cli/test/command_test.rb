@@ -156,7 +156,7 @@ class CommandTest < BaseEngineTest
     added = []
     shell.define_singleton_method( :add_command ) { |obj, data| added << data[ :name ] }
 
-    run_cmd 'tell c to register (sh)'
+    run_cmd 'tell c to register sh'
     assert_equal [ 'c' ], added
     refute @engine.error?
   end
@@ -168,7 +168,7 @@ class CommandTest < BaseEngineTest
     create_command
     run_cmd 'tell c to register'
 
-    assert_equal 'Missing the shell to register with! eg. tell c to register (my.shell)',
+    assert_equal 'Missing the shell to register with! eg. tell c to register my.shell',
       @engine.heap.error.value
     assert_equal Gloo::Core::Error::SYNTAX, @engine.heap.error.kind
   end
@@ -178,7 +178,7 @@ class CommandTest < BaseEngineTest
   #
   def test_register_with_a_shell_that_does_not_exist
     create_command
-    run_cmd 'tell c to register (nope)'
+    run_cmd 'tell c to register nope'
     assert_equal Gloo::Core::NotFound.object( 'nope' ), @engine.heap.error.value
   end
 
@@ -188,7 +188,7 @@ class CommandTest < BaseEngineTest
   def test_register_with_something_else
     create_command
     run_cmd 'create s as string'
-    run_cmd 'tell c to register (s)'
+    run_cmd 'tell c to register s'
     assert_equal "'s' is not a shell.", @engine.heap.error.value
   end
 

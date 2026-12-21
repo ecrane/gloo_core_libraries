@@ -151,7 +151,7 @@ class Md < Gloo::Core::Obj
         'kept as plain text, with a warning.',
       :messages => [
         'show — Show the markdown data in the terminal.',
-        'render ({dst}) — Convert the markdown to HTML. With {dst}, the HTML is put in the {dst} object and it is true (a {dst} that does not exist is an error, and it is false). With no {dst}, the HTML is put in it.',
+        'render {dst} — Convert the markdown to HTML. With {dst}, the HTML is put in the {dst} object and it is true (a {dst} that does not exist is an error, and it is false). With no {dst}, the HTML is put in it.',
         'update_asset_path — Update asset paths for all images in the source markdown, so files can refer to images from a path different from the page using them.'
       ],
       :examples => <<~EXAMPLES.strip
@@ -159,7 +159,7 @@ class Md < Gloo::Core::Obj
           f [file] :
           on_load [script] :
             put $.gloo.projects + "/o/data/txt.md" into md.f
-            tell md.f to read (md.data)
+            tell md.f to read md.data
             tell md.data to show
           data [md] :
       EXAMPLES

@@ -37,10 +37,10 @@ tests [can] :
       on_test [script] :
         create tests.web.s as server
 
-        check ^^.s for responds_to? ('start')
+        check ^^.s for responds_to? 'start'
         assert 'expected the server to be able to start'
 
-        check ^^.s for responds_to? ('stop')
+        check ^^.s for responds_to? 'stop'
         assert 'expected the server to be able to stop'
 
     server_default_children [test] :
@@ -77,12 +77,12 @@ tests [can] :
       on_test [script] :
         create tests.web.p as page
 
-        check ^^.p for responds_to? ('render')
+        check ^^.p for responds_to? 'render'
         assert 'expected a page to be able to render'
 
         create tests.web.part as partial
 
-        check ^^.part for responds_to? ('render')
+        check ^^.part for responds_to? 'render'
         assert 'expected a partial to be able to render'
 
     page_render_outside_web_app [test] :
@@ -171,10 +171,10 @@ tests [can] :
         tell tests.web.div to render
         put it into tests.web.rendered
 
-        check tests.web.rendered for substring? ( '<div>' )
+        check tests.web.rendered for substring? '<div>'
         assert "expected the rendered element to open with its own name as the tag"
 
-        check tests.web.rendered for substring? ( '</div>' )
+        check tests.web.rendered for substring? '</div>'
         assert "expected the rendered element to close its own tag"
 
     field_default_children [test] :

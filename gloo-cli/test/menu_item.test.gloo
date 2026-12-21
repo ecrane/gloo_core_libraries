@@ -23,7 +23,7 @@ test [can] :
       description [string] : menu_item responds to expected messages
       on_test [script] :
         create test.menu_item.mi as mitem
-        check ^^.mi for responds_to? ('unload')
+        check ^^.mi for responds_to? 'unload'
         assert "expected menu_item to respond to unload"
 
     adds_children_on_create [test] :

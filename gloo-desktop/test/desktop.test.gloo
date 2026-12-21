@@ -29,11 +29,11 @@ tests [can] :
       description [string] : desktop responds to its messages
       d [desktop] :
       on_test [script] :
-        check ^.d for responds_to? ('start')
+        check ^.d for responds_to? 'start'
         assert "expected desktop to respond to start"
-        check ^.d for responds_to? ('stop')
+        check ^.d for responds_to? 'stop'
         assert "expected desktop to respond to stop"
-        check ^.d for responds_to? ('running?')
+        check ^.d for responds_to? 'running?'
         assert "expected desktop to respond to running?"
 
     not_running [test] :

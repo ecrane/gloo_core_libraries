@@ -101,7 +101,7 @@ class YamlObjTest < BaseEngineTest
   #
   def test_load_into_a_missing_container_is_an_error
     with_yaml_file( "title: T\n" ) do |y, _|
-      run_cmd 'tell y to load (no_such_obj)'
+      run_cmd 'tell y to load no_such_obj'
       assert_equal Gloo::Core::NotFound.object( 'no_such_obj' ), @engine.heap.error.value
       assert_equal false, @engine.heap.it.value
     end
@@ -113,7 +113,7 @@ class YamlObjTest < BaseEngineTest
   def test_load_with_an_empty_path_is_an_error
     create_yaml_obj
     create_container( 'data7', 'title' )
-    run_cmd 'tell y to load (data7)'
+    run_cmd 'tell y to load data7'
 
     assert_includes @engine.heap.error.value, 'has no path'
     assert_equal false, @engine.heap.it.value
@@ -125,7 +125,7 @@ class YamlObjTest < BaseEngineTest
   def test_load_puts_true_in_it
     with_yaml_file( "title: T\n" ) do |y, _|
       create_container( 'data8', 'title' )
-      run_cmd 'tell y to load (data8)'
+      run_cmd 'tell y to load data8'
       assert_equal true, @engine.heap.it.value
       refute @engine.error?
     end
@@ -137,7 +137,7 @@ class YamlObjTest < BaseEngineTest
   def test_load_a_date_as_text
     with_yaml_file( "date: 2026-10-01\n" ) do |y, _|
       data = create_container( 'data9', 'date' )
-      run_cmd 'tell y to load (data9)'
+      run_cmd 'tell y to load data9'
       refute @engine.error?
       assert_equal '2026-10-01', data.find_child( 'date' ).value
     end
@@ -149,7 +149,7 @@ class YamlObjTest < BaseEngineTest
   def test_load_invalid_yaml_is_an_error
     with_yaml_file( "title: [unclosed\n" ) do |y, _|
       create_container( 'data10', 'title' )
-      run_cmd 'tell y to load (data10)'
+      run_cmd 'tell y to load data10'
       assert_includes @engine.heap.error.value, "Couldn't read the YAML"
       assert_equal false, @engine.heap.it.value
     end
@@ -161,7 +161,7 @@ class YamlObjTest < BaseEngineTest
   def test_load_a_top_level_list_is_an_error
     with_yaml_file( "- a\n- b\n" ) do |y, _|
       create_container( 'data11', 'title' )
-      run_cmd 'tell y to load (data11)'
+      run_cmd 'tell y to load data11'
       assert_includes @engine.heap.error.value, 'key: value pairs'
     end
   end
@@ -175,7 +175,7 @@ class YamlObjTest < BaseEngineTest
       data = create_container( 'data12', 'server', 'title' )
       data.find_child( 'server' ).set_value( 'unchanged' )
       @engine.log.reset_counts
-      capture_io { run_cmd 'tell y to load (data12)' }
+      capture_io { run_cmd 'tell y to load data12' }
 
       assert_equal 'unchanged', data.find_child( 'server' ).value
       assert_equal 'T', data.find_child( 'title' ).value
@@ -193,7 +193,7 @@ class YamlObjTest < BaseEngineTest
       data = create_container( 'data13', 'server', 'tags', 'title' )
       data.find_child( 'title' ).set_value( 'Changed' )
       @engine.log.reset_counts
-      capture_io { run_cmd 'tell y to save (data13)' }
+      capture_io { run_cmd 'tell y to save data13' }
 
       saved = YAML.load_file( path )
       assert_equal( { 'host' => 'x' }, saved[ 'server' ] )
@@ -210,7 +210,7 @@ class YamlObjTest < BaseEngineTest
     with_yaml_file( nil ) do |y, path|
       create_container( 'data14', 'title' )
       @engine.log.reset_counts
-      capture_io { run_cmd 'tell y to save (data14)' }
+      capture_io { run_cmd 'tell y to save data14' }
       refute @engine.error?
       assert_equal 0, @engine.log.error_count
       assert File.exist?( path )
@@ -223,7 +223,7 @@ class YamlObjTest < BaseEngineTest
   def test_save_does_not_overwrite_invalid_yaml
     with_yaml_file( "title: [unclosed\n" ) do |y, path|
       create_container( 'data15', 'title' )
-      run_cmd 'tell y to save (data15)'
+      run_cmd 'tell y to save data15'
       assert_includes @engine.heap.error.value, "Couldn't read the YAML"
       assert_equal "title: [unclosed\n", File.read( path )
     end
@@ -236,7 +236,7 @@ class YamlObjTest < BaseEngineTest
     y = create_yaml_obj
     y.set_value( '/no/such/folder/data.yaml' )
     create_container( 'data16', 'title' )
-    run_cmd 'tell y to save (data16)'
+    run_cmd 'tell y to save data16'
     assert_includes @engine.heap.error.value, 'Could not write'
   end
 
@@ -249,7 +249,7 @@ class YamlObjTest < BaseEngineTest
       y.set_value( path )
       data = create_container( 'data', 'title', 'count' )
 
-      i = @engine.parser.parse_immediate 'tell y to load (data)'
+      i = @engine.parser.parse_immediate 'tell y to load data'
       i.run
 
       assert_equal 'From File', data.find_child( 'title' ).value
@@ -267,7 +267,7 @@ class YamlObjTest < BaseEngineTest
       data = create_container( 'data2', 'title', 'missing_key' )
       data.find_child( 'missing_key' ).set_value( 'unchanged' )
 
-      i = @engine.parser.parse_immediate 'tell y to load (data2)'
+      i = @engine.parser.parse_immediate 'tell y to load data2'
       i.run
 
       assert_equal 'unchanged', data.find_child( 'missing_key' ).value
@@ -284,7 +284,7 @@ class YamlObjTest < BaseEngineTest
     data = create_container( 'data3', 'title' )
     data.find_child( 'title' ).set_value( 'unchanged' )
 
-    i = @engine.parser.parse_immediate 'tell y to load (data3)'
+    i = @engine.parser.parse_immediate 'tell y to load data3'
     i.run
 
     assert_equal 'unchanged', data.find_child( 'title' ).value
@@ -302,7 +302,7 @@ class YamlObjTest < BaseEngineTest
       data = create_container( 'data4', 'title' )
       data.find_child( 'title' ).set_value( 'Saved Title' )
 
-      i = @engine.parser.parse_immediate 'tell y to save (data4)'
+      i = @engine.parser.parse_immediate 'tell y to save data4'
       i.run
 
       assert File.exist?( path )
@@ -320,7 +320,7 @@ class YamlObjTest < BaseEngineTest
       data = create_container( 'data5', 'title' )
       data.find_child( 'title' ).set_value( 'Updated' )
 
-      i = @engine.parser.parse_immediate 'tell y to save (data5)'
+      i = @engine.parser.parse_immediate 'tell y to save data5'
       i.run
 
       saved = YAML.load_file( path )
@@ -338,13 +338,13 @@ class YamlObjTest < BaseEngineTest
       y.set_value( path )
       data = create_container( 'data6', 'state' )
 
-      i = @engine.parser.parse_immediate 'tell y to load (data6)'
+      i = @engine.parser.parse_immediate 'tell y to load data6'
       i.run
       assert_equal 'active', data.find_child( 'state' ).value
 
       i = @engine.parser.parse_immediate "put 'changed' into data6.state"
       i.run
-      i = @engine.parser.parse_immediate 'tell y to save (data6)'
+      i = @engine.parser.parse_immediate 'tell y to save data6'
       i.run
 
       assert_equal 'changed', YAML.load_file( path )[ 'state' ]
@@ -380,7 +380,7 @@ class YamlObjTest < BaseEngineTest
   def test_load_nested_blocks_and_lists
     with_yaml_file( SETTINGS ) do |_y, _|
       data = settings_container
-      capture_io { run_cmd 'tell y to load (st)' }
+      capture_io { run_cmd 'tell y to load st' }
 
       assert_equal 'My App', at( 'st.name' ).value
       assert_equal 'localhost', at( 'st.server.host' ).value
@@ -405,7 +405,7 @@ class YamlObjTest < BaseEngineTest
       run_cmd 'create st.server as can'
       run_cmd 'create st.hosts as array'
       @engine.log.reset_counts
-      capture_io { run_cmd 'tell y to load (st)' }
+      capture_io { run_cmd 'tell y to load st' }
       assert_equal 2, @engine.log.warning_count
       assert_equal 0, at( 'st.hosts' ).child_count
     end
@@ -418,10 +418,10 @@ class YamlObjTest < BaseEngineTest
   def test_save_merges_nested_and_keeps_types
     with_yaml_file( SETTINGS ) do |_y, path|
       settings_container
-      capture_io { run_cmd 'tell y to load (st)' }
+      capture_io { run_cmd 'tell y to load st' }
       run_cmd "put 'example.com' into st.server.host"
-      run_cmd "tell st.hosts to add ('gamma')"
-      capture_io { run_cmd 'tell y to save (st)' }
+      run_cmd "tell st.hosts to add 'gamma'"
+      capture_io { run_cmd 'tell y to save st' }
 
       saved = YAML.load_file( path, permitted_classes: [ Date ] )
       expected = YAML.safe_load( SETTINGS, permitted_classes: [ Date ] )
@@ -438,9 +438,9 @@ class YamlObjTest < BaseEngineTest
   def test_save_keeps_a_value_type_for_a_string_child
     with_yaml_file( "port: 8080\nstarted: 2026-10-01\nsecure: true\n" ) do |_y, path|
       create_container( 'st', 'port', 'started', 'secure' )
-      capture_io { run_cmd 'tell y to load (st)' }
+      capture_io { run_cmd 'tell y to load st' }
       run_cmd "put '9090' into st.port"
-      capture_io { run_cmd 'tell y to save (st)' }
+      capture_io { run_cmd 'tell y to save st' }
       text = File.read( path )
       assert_includes text, "port: 9090\n"
       assert_includes text, "started: 2026-10-01\n"
@@ -454,8 +454,8 @@ class YamlObjTest < BaseEngineTest
   def test_unchanged_load_and_save_keeps_the_data
     with_yaml_file( SETTINGS ) do |_y, path|
       settings_container
-      capture_io { run_cmd 'tell y to load (st)' }
-      capture_io { run_cmd 'tell y to save (st)' }
+      capture_io { run_cmd 'tell y to load st' }
+      capture_io { run_cmd 'tell y to save st' }
       assert_equal YAML.safe_load( SETTINGS, permitted_classes: [ Date ] ),
                    YAML.load_file( path, permitted_classes: [ Date ] )
     end
@@ -470,8 +470,8 @@ class YamlObjTest < BaseEngineTest
       run_cmd 'create st.db as can'
       run_cmd "create st.db.host as string : 'h'"
       run_cmd 'create st.tags as array'
-      run_cmd "tell st.tags to add ('a')"
-      capture_io { run_cmd 'tell y to save (st)' }
+      run_cmd "tell st.tags to add 'a'"
+      capture_io { run_cmd 'tell y to save st' }
       assert_equal( { 'name' => 'x', 'db' => { 'host' => 'h' }, 'tags' => [ 'a' ] }, YAML.load_file( path ) )
     end
   end

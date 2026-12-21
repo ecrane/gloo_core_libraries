@@ -98,7 +98,7 @@ class EmailSmtp < Gloo::Core::Obj
   #
   def msg_send
     email = param_obj( EmailMsg, 'email message',
-      "tell #{name} to send (my.email)" )
+      "tell #{name} to send my.email" )
     send_msg( email&.get_msg, email && get_config )
   end
 
@@ -130,7 +130,7 @@ class EmailSmtp < Gloo::Core::Obj
         "password (string) — The user's password."
       ],
       :messages => [
-        'send ({message.path}) — Send the given email message object using this SMTP configuration. A parameter is required: the path to an email message object. It is true if the message was sent, false otherwise (eg. a refused login or an unreachable server, reported as an error).'
+        'send {message.path} — Send the given email message object using this SMTP configuration. A parameter is required: the path to an email message object. It is true if the message was sent, false otherwise (eg. a refused login or an unreachable server, reported as an error).'
       ],
       :examples => <<~EXAMPLES.strip
         mail [can] :
@@ -149,7 +149,7 @@ class EmailSmtp < Gloo::Core::Obj
               END
 
           on_load [script] :
-            tell mail.smtp to send (mail.msg)
+            tell mail.smtp to send mail.msg
       EXAMPLES
     }
   end

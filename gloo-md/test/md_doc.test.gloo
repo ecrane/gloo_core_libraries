@@ -57,10 +57,10 @@ END
       on_test [script] :
         create tests.md_doc.doc2 as md_doc
 
-        check ^^.doc2 for responds_to? ('read')
+        check ^^.doc2 for responds_to? 'read'
         assert "expected md_doc to respond to read"
 
-        check ^^.doc2 for responds_to? ('write')
+        check ^^.doc2 for responds_to? 'write'
         assert "expected md_doc to respond to write"
 
     read_frontmatter [test] :
@@ -206,15 +206,15 @@ END
     write_keeps_a_changed_date [test] :
       description [string] : a changed date is written as a date, not quoted text
       on_test [script] :
-        tell tests.md_doc.dated_file to write ( tests.md_doc.dated_src )
+        tell tests.md_doc.dated_file to write tests.md_doc.dated_src
         create tests.md_doc.doc13 as md_doc
         put tests.md_doc.tmp_dir '/gloo_md_doc_dated.md' into tests.md_doc.doc13.path
         tell tests.md_doc.doc13 to read
         put '2026-10-05' into tests.md_doc.doc13.frontmatter.date
         tell tests.md_doc.doc13 to write
 
-        tell tests.md_doc.dated_file to read ( tests.md_doc.file_text )
-        check tests.md_doc.file_text for substring? ( "date: 2026-10-05" )
+        tell tests.md_doc.dated_file to read tests.md_doc.file_text
+        check tests.md_doc.file_text for substring? "date: 2026-10-05"
         assert "expected the changed date to be written as a date"
 
         tell tests.md_doc.dated_file to delete
@@ -239,7 +239,7 @@ END
         put tests.md_doc.fixtures '/book.md' into tests.md_doc.book.path
         tell tests.md_doc.book to read
 
-        tell tests.md_doc.book.frontmatter.author to join ( ', ' )
+        tell tests.md_doc.book.frontmatter.author to join ', '
         eval it = '[[Mark G. Graff]], [[Kenneth R. van Wyk]]'
         assert "expected the authors as an array"
         check tests.md_doc.book.frontmatter.tags for contains?
@@ -251,12 +251,12 @@ END
       description [string] : an edited list is written back as a list, other lists kept
       on_test [script] :
         put $.gloo_tmp and '/gloo_md_book.md' into tests.md_doc.book_file
-        tell tests.md_doc.book_file to write ( tests.md_doc.book_src )
+        tell tests.md_doc.book_file to write tests.md_doc.book_src
 
         create tests.md_doc.book_copy as md_doc
         put tests.md_doc.book_file into tests.md_doc.book_copy.path
         tell tests.md_doc.book_copy to read
-        tell tests.md_doc.book_copy.frontmatter.tags to add ( 'security' )
+        tell tests.md_doc.book_copy.frontmatter.tags to add 'security'
         tell tests.md_doc.book_copy to write
         tell tests.md_doc.book_copy to read
 

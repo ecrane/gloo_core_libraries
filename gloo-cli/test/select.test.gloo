@@ -23,10 +23,10 @@ test [can] :
       description [string] : select responds to expected messages
       on_test [script] :
         create test.select.s as sel
-        check ^^.s for responds_to? ('run')
+        check ^^.s for responds_to? 'run'
         assert "expected select to respond to run"
 
-        check ^^.s for responds_to? ('unload')
+        check ^^.s for responds_to? 'unload'
         assert "expected select to respond to unload"
 
     adds_children_on_create [test] :

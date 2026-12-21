@@ -23,10 +23,10 @@ test [can] :
       description [string] : command responds to expected messages
       on_test [script] :
         create test.command.cmd as command
-        check ^^.cmd for responds_to? ('register')
+        check ^^.cmd for responds_to? 'register'
         assert "expected command to respond to register"
 
-        check ^^.cmd for responds_to? ('unload')
+        check ^^.cmd for responds_to? 'unload'
         assert "expected command to respond to unload"
 
     adds_children_on_create [test] :
@@ -60,7 +60,7 @@ test [can] :
         tell test.command.cmd4 to register
         put error into test.command.err_msg
 
-        check test.command.err_msg for starts_with? ( "Missing the shell to register with!" )
+        check test.command.err_msg for starts_with? "Missing the shell to register with!"
         assert "expected a missing-shell error"
 
     register_with_something_else [test] :
@@ -69,7 +69,7 @@ test [can] :
       on_test [script] :
         create test.command.cmd5 as command
 
-        tell test.command.cmd5 to register (test.command.err_msg)
+        tell test.command.cmd5 to register test.command.err_msg
         put error into test.command.err_msg
 
         eval test.command.err_msg = "'test.command.err_msg' is not a shell."

@@ -113,7 +113,7 @@ class YamlObj < Gloo::Core::Obj
   #
   def param_container( msg )
     unless @params&.token_count&.positive?
-      @engine.syntax_err "Missing the container to #{msg}! eg. tell #{name} to #{msg} (data)"
+      @engine.syntax_err "Missing the container to #{msg}! eg. tell #{name} to #{msg} data"
       return nil
     end
 
@@ -194,8 +194,8 @@ class YamlObj < Gloo::Core::Obj
         'file (as its own value) and supports loading and saving ' \
         'named fields via a container object.',
       :messages => [
-        'load ({container.path}) — Load fields from the YAML file into the given container. Children of the container are matched by name to YAML keys, and only the children it has are loaded: a container child loads a nested block the same way, and an array child loads a list (its items are replaced). Values load as text, dates and times too. A parameter is required. It is true when the file was loaded, false if it could not be.',
-        'save ({container.path}) — Save fields from the given container into the YAML file, matching container children by name to YAML keys, nested blocks and lists too. Creates the file if it does not exist; keys with no matching child are kept, in their place, and a value keeps its type in the file (a number stays a number, a date a date) while its text still fits that type. A parameter is required.'
+        'load {container.path} — Load fields from the YAML file into the given container. Children of the container are matched by name to YAML keys, and only the children it has are loaded: a container child loads a nested block the same way, and an array child loads a list (its items are replaced). Values load as text, dates and times too. A parameter is required. It is true when the file was loaded, false if it could not be.',
+        'save {container.path} — Save fields from the given container into the YAML file, matching container children by name to YAML keys, nested blocks and lists too. Creates the file if it does not exist; keys with no matching child are kept, in their place, and a value keeps its type in the file (a number stays a number, a date a date) while its text still fits that type. A parameter is required.'
       ],
       :notes => 'Errors: no container (a syntax error), a container ' \
         'that does not exist, an empty path, a file that does not ' \
@@ -215,10 +215,10 @@ class YamlObj < Gloo::Core::Obj
               host [string] :
             recent [array] :
           on_load [script] :
-            tell settings.path to load (settings.data)
+            tell settings.path to load settings.data
             put 'dark' into settings.data.theme
-            tell settings.data.recent to add ('notes.md')
-            tell settings.path to save (settings.data)
+            tell settings.data.recent to add 'notes.md'
+            tell settings.path to save settings.data
       EXAMPLES
     }
   end

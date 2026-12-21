@@ -83,7 +83,7 @@ class SendTest < BaseEngineTest
   # smtp send (msg) sends it, and it is true.
   #
   def test_smtp_send_sends_the_message
-    run_cmd 'tell mail.smtp to send (mail.msg)'
+    run_cmd 'tell mail.smtp to send mail.msg'
 
     assert_equal true, @engine.heap.it.value
     assert_equal 1, deliveries.size
@@ -95,7 +95,7 @@ class SendTest < BaseEngineTest
   # email send (smtp) sends it, and it is true.
   #
   def test_email_send_sends_the_message
-    run_cmd 'tell mail.msg to send (mail.smtp)'
+    run_cmd 'tell mail.msg to send mail.smtp'
 
     assert_equal true, @engine.heap.it.value
     assert_equal [ 'someone@example.com' ], deliveries.first.to
@@ -106,7 +106,7 @@ class SendTest < BaseEngineTest
   #
   def test_failed_delivery_is_an_error
     TestDelivery.method = FailingDelivery
-    run_cmd 'tell mail.smtp to send (mail.msg)'
+    run_cmd 'tell mail.smtp to send mail.msg'
 
     assert_equal false, @engine.heap.it.value
     assert_equal 'Could not send email: 535 Authentication failed',
@@ -120,7 +120,7 @@ class SendTest < BaseEngineTest
     run_cmd 'tell mail.smtp to send'
 
     assert_equal false, @engine.heap.it.value
-    assert_equal 'Missing the email message! eg. tell smtp to send (my.email)',
+    assert_equal 'Missing the email message! eg. tell smtp to send my.email',
       @engine.heap.error.value
     assert_equal Gloo::Core::Error::SYNTAX, @engine.heap.error.kind
     assert_empty deliveries
@@ -133,7 +133,7 @@ class SendTest < BaseEngineTest
     run_cmd 'tell mail.msg to send'
 
     assert_equal false, @engine.heap.it.value
-    assert_equal 'Missing the email_smtp object! eg. tell msg to send (my.smtp)',
+    assert_equal 'Missing the email_smtp object! eg. tell msg to send my.smtp',
       @engine.heap.error.value
   end
 
@@ -141,7 +141,7 @@ class SendTest < BaseEngineTest
   # A path to nothing is not found, and it is false.
   #
   def test_send_to_nothing
-    run_cmd 'tell mail.smtp to send (mail.nope)'
+    run_cmd 'tell mail.smtp to send mail.nope'
 
     assert_equal false, @engine.heap.it.value
     assert_equal Gloo::Core::NotFound.object( 'mail.nope' ), @engine.heap.error.value
@@ -152,7 +152,7 @@ class SendTest < BaseEngineTest
   # A path to the wrong kind of object is an error, and it is false.
   #
   def test_smtp_send_with_something_else
-    run_cmd 'tell mail.smtp to send (mail.text)'
+    run_cmd 'tell mail.smtp to send mail.text'
 
     assert_equal false, @engine.heap.it.value
     assert_equal "'mail.text' is not an email message.", @engine.heap.error.value
@@ -162,7 +162,7 @@ class SendTest < BaseEngineTest
   # A path to the wrong kind of object is an error, and it is false.
   #
   def test_email_send_with_something_else
-    run_cmd 'tell mail.msg to send (mail.text)'
+    run_cmd 'tell mail.msg to send mail.text'
 
     assert_equal false, @engine.heap.it.value
     assert_equal "'mail.text' is not an email_smtp object.", @engine.heap.error.value
