@@ -205,8 +205,6 @@ class EmailImap < Gloo::Core::Obj
       :messages => [
         'fetch — Connect to the IMAP server, select the mailbox, and fetch all unseen messages, adding each as a child of messages (created if missing). Logs out and disconnects when done. It is true if it could fetch (even if there were no new messages), false otherwise (eg. a refused login or an unreachable server, reported as an error).'
       ],
-      :notes => 'No vault documentation exists for this object type — ' \
-        'this was authored directly from the code.',
       :examples => <<~EXAMPLES.strip
         mail [can] :
           inbox [email_imap] :

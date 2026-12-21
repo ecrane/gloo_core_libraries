@@ -307,13 +307,10 @@ class Shell < Gloo::Core::Obj
           "Could not start the shell: an app runs in App mode. Run it with 'gloo --app {folder}'.",
         'stop — Stop a running shell.'
       ],
-      :notes => 'No vault documentation exists for this object type — ' \
-        'this was authored directly from the code. Commands attach to ' \
+      :notes => 'Commands attach to ' \
         'a shell either by declaring a command object as a child and ' \
         'sending it the register message with this shell\'s path, or ' \
-        'by calling add_command directly. The underlying tree/REPL ' \
-        'engine here was later ported into dev/gloo itself (as ' \
-        'Gloo::Shell::Runner) to power the interactive help shell. ' \
+        'by calling add_command directly. ' \
         'Ctrl-C during a command stops it and comes back to the ' \
         'shell\'s prompt; at an empty prompt it says how to leave ' \
         '(with include_quit). See doc application, Stopping with Ctrl-C. ' \

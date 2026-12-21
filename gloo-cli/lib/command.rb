@@ -270,8 +270,6 @@ class Command < Gloo::Core::Obj
       :messages => [
         'register ({shell.path}) — Register this command with the given shell object, adding it to that shell\'s command tree. A parameter is required: the path to the shell. It is an error if it doesn\'t exist or isn\'t a shell.'
       ],
-      :notes => 'No vault documentation exists for this object type — ' \
-        'this was authored directly from the code.'
     }
   end
 

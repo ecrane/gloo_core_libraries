@@ -132,8 +132,6 @@ class EmailSmtp < Gloo::Core::Obj
       :messages => [
         'send ({message.path}) — Send the given email message object using this SMTP configuration. A parameter is required: the path to an email message object. It is true if the message was sent, false otherwise (eg. a refused login or an unreachable server, reported as an error).'
       ],
-      :notes => 'No vault documentation exists for this object type — ' \
-        'this was authored directly from the code.',
       :examples => <<~EXAMPLES.strip
         mail [can] :
           smtp [email_smtp] :

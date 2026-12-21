@@ -238,9 +238,7 @@ class Pg < Gloo::Core::Obj
       :messages => [
         'verify — Verify that the database connection can be established. It is true if it can, false if not (with the reason in the error).'
       ],
-      :notes => 'No vault documentation exists for this object type — ' \
-        'this was authored directly from the code (same shape as ' \
-        'gloo-mysql\'s mysql object).',
+      :notes => 'Same shape as gloo-mysql\'s mysql object.',
       :examples => <<~EXAMPLES.strip
         postgres [can] :
           on_load [script] :
