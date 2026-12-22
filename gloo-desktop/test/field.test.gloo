@@ -1,0 +1,201 @@
+#
+# field tests
+# In Test mode the desktop uses the fake backend: no screen. type,
+# press_enter and focus act as a person would.
+#
+load lib desktop
+
+tests [can] :
+  fields [can] :
+
+    type_text [test] :
+      description [string] : typing sets the value and runs on_change once; a script's put doesn't
+      changes [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            name [field] :
+              value [string] : Ada
+              on_change [script] :
+                put tests.fields.type_text.changes + 1 into tests.fields.type_text.changes
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.name to type 'Grace'
+        eval ^.w.content.elements.name.value = 'Grace'
+        assert "expected the value to be what was typed"
+        put 'Emma' into ^.w.content.elements.name.value
+        eval ^.changes = 1
+        assert "expected on_change for typing only"
+        tell ^.d to stop
+
+    type_number [test] :
+      description [string] : what's typed is converted by the value's type
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            price [field] :
+              value [decimal] : 0
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.price to type '2.5'
+        eval ^.w.content.elements.price.value * 2 = 5
+        assert "expected a number"
+        tell ^.d to stop
+
+    type_through_alias [test] :
+      description [string] : typing in a field whose value is an alias changes the target
+      name [string] : Ada
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            name [field] :
+              value [alias] : tests.fields.type_through_alias.name
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.name to type 'Grace'
+        eval ^.name = 'Grace'
+        assert "expected the target to change"
+        tell ^.d to stop
+
+    submit [test] :
+      description [string] : Enter runs on_submit, not the default button
+      log [string] :
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            search [field] :
+              value [string] :
+              on_submit [script] :
+                put tests.fields.submit.log + 'submit' into tests.fields.submit.log
+            ok [button] :
+              default [bool] : true
+              on_click [script] :
+                put tests.fields.submit.log + 'ok' into tests.fields.submit.log
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.search to press_enter
+        eval ^.log = 'submit'
+        assert "expected only on_submit"
+        tell ^.d to stop
+
+    default_button [test] :
+      description [string] : Enter in a field with no on_submit clicks the default button
+      log [string] :
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            name [field] :
+              value [string] :
+            ok [button] :
+              default [bool] : true
+              on_click [script] :
+                put tests.fields.default_button.log + 'ok' into tests.fields.default_button.log
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.name to press_enter
+        eval ^.log = 'ok'
+        assert "expected the default button to be clicked"
+        tell ^.d to stop
+
+    focus_events [test] :
+      description [string] : focus arriving and leaving run their scripts
+      log [string] :
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            one [field] :
+              on_gain_focus [script] :
+                put tests.fields.focus_events.log + 'in ' into tests.fields.focus_events.log
+              on_lose_focus [script] :
+                put tests.fields.focus_events.log + 'out' into tests.fields.focus_events.log
+            two [field] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.one to focus
+        tell ^.w.content.elements.two to focus
+        eval ^.log = 'in out'
+        assert "expected focus in, then out"
+        tell ^.d to stop
+
+    type_disabled [test] :
+      description [string] : typing in a disabled field is an error, and it is false
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            name [field] :
+              value [string] : Ada
+              enabled [bool] : false
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.name to type 'Grace'
+        refute "expected it to be false"
+        tell ^.d to stop
+
+    type_closed [test] :
+      description [string] : typing in a field whose window isn't open is an error, and it is false
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            name [field] :
+              value [string] : Ada
+      on_test [script] :
+        tell ^.d to start
+        eval true
+        tell ^.w.content.elements.name to type 'Grace'
+        refute "expected it to be false"
+        tell ^.d to stop
+
+    finish_number [test] :
+      description [string] : text that isn't a number makes a number value 0, and warns once the field is left
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            price [field] :
+              value [decimal] : 2.5
+            other [field] :
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.price to focus
+        tell ^.w.content.elements.price to type 'abc'
+        tell ^.w.content.elements.other to focus
+        eval ^.w.content.elements.price.value = 0
+        assert "expected 0 for text that isn't a number"
+        tell ^.d to stop
+
+    half_typed_number [test] :
+      description [string] : a half-typed number doesn't warn (a warning would show in the summary)
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            price [field] :
+              value [decimal] : 2.5
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.price to type '-'
+        tell ^.w.content.elements.price to type '-5'
+        eval ^.w.content.elements.price.value = -5
+        assert "expected the finished number"
+        tell ^.d to stop

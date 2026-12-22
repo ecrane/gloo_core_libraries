@@ -52,6 +52,13 @@ class DesktopImage < Gloo::Core::Obj
     return KEYWORD_SHORT
   end
 
+  #
+  # An image is more than a line tall.
+  #
+  def tall?
+    return true
+  end
+
 
   # ---------------------------------------------------------------------
   #    Children

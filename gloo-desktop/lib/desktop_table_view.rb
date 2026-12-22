@@ -84,6 +84,13 @@ class DesktopTableView < Gloo::Core::Obj
     return KEYWORD_SHORT
   end
 
+  #
+  # A table is more than a line tall.
+  #
+  def tall?
+    return true
+  end
+
 
   # ---------------------------------------------------------------------
   #    Children

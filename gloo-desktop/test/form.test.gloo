@@ -1,0 +1,108 @@
+#
+# date_picker and form layout tests
+# In Test mode the desktop uses the fake backend: no screen. type,
+# click and pick act as a person would.
+#
+load lib desktop
+
+tests [can] :
+  forms [can] :
+
+    pick_date [test] :
+      description [string] : picking a date stores it as gloo writes dates; '' picks no date
+      changes [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            read [date_picker] :
+              value [date] : 2026.03.14
+              on_change [script] :
+                put tests.forms.pick_date.changes + 1 into tests.forms.pick_date.changes
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.read to pick '2026-12-25'
+        eval ^.w.content.elements.read.value = '2026.12.25'
+        assert "expected the date picked"
+        tell ^.w.content.elements.read to pick ''
+        check ^.w.content.elements.read.value for blank?
+        assert "expected no date"
+        eval ^.changes = 2
+        assert "expected on_change for each"
+        tell ^.d to stop
+
+    must_have_date [test] :
+      description [string] : with allow_blank false, picking no date is an error, and it is false
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            due [date_picker] :
+              value [date] : 2026.03.14
+              allow_blank [bool] : false
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.due to pick ''
+        refute "expected it to be false"
+        eval ^.w.content.elements.due.value = '2026.03.14'
+        assert "expected the date to stay"
+        tell ^.d to stop
+
+    default_to_today [test] :
+      description [string] : with allow_blank false, a blank date is set when the window opens
+      due [date] :
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            due [date_picker] :
+              value [alias] : tests.forms.default_to_today.due
+              allow_blank [bool] : false
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        check ^.due for blank?
+        refute "expected a date to be set"
+        tell ^.d to stop
+
+    fill_in_form [test] :
+      description [string] : a whole form, filled in as a person would, with a default button
+      saved [string] :
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          layout [string] : form
+          elements [can] :
+            title [field] :
+              value [string] :
+            favorite [checkbox] :
+              value [bool] :
+            medium [choice] :
+              value [string] :
+              options [can] :
+                Book : Book
+                iBook : iBook
+            last_read_at [date_picker] :
+              caption [string] : Last read
+              value [date] :
+            save [button] :
+              default [bool] : true
+              on_click [script] :
+                put ^^.title.value + ', ' + ^^.medium.value + ', ' + ^^.last_read_at.value into tests.forms.fill_in_form.saved
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.favorite to click
+        tell ^.w.content.elements.medium to pick 'iBook'
+        tell ^.w.content.elements.last_read_at to pick '2026.03.14'
+        tell ^.w.content.elements.title to type 'Emma'
+        tell ^.w.content.elements.title to press_enter
+        eval ^.saved = 'Emma, iBook, 2026.03.14'
+        assert "expected the form's values to be saved"
+        eval ^.w.content.elements.favorite.value = true
+        assert "expected the checkbox to be ticked"
+        tell ^.d to stop

@@ -19,6 +19,7 @@ class DesktopButton < Gloo::Core::Obj
   ON_CLICK = 'on_click'.freeze
   LOOK = 'look'.freeze
   LOOKS = %w[button link].freeze
+  DEFAULT = 'default'.freeze
 
   # The settings followed while the window is open.
   FOLLOWED = [ LABEL, ENABLED, DesktopStyle::STYLE ].freeze
@@ -53,6 +54,15 @@ class DesktopButton < Gloo::Core::Obj
   #
   def look_value
     return choice_setting( LOOK, LOOKS, 'button' )
+  end
+
+  #
+  # Is it the window's default button, the one Enter clicks when the
+  # focused control doesn't use Enter itself? Never one that looks like
+  # a link.
+  #
+  def default?
+    return find_child_value( DEFAULT ) == true && look_value == 'button'
   end
 
 
@@ -122,26 +132,13 @@ class DesktopButton < Gloo::Core::Obj
   # ---------------------------------------------------------------------
 
   #
-  # Are the panels the button is in enabled? A disabled panel disables
-  # what's in it.
-  #
-  def panels_enabled?
-    o = parent
-    while o
-      return false if o.is_a?( DesktopPanel ) && !o.enabled?
-
-      o = o.parent
-    end
-    return true
-  end
-
-  #
   # The button's settings, as the backend wants them.
   #
   def view_settings
     return {
       label: label_value,
       look: look_value,
+      default: default?,
       enabled: enabled?,
       style: DesktopStyle.for( @engine, self ),
       visible: visible?,
@@ -150,10 +147,14 @@ class DesktopButton < Gloo::Core::Obj
   end
 
   #
-  # Add the button to the window's view. A click runs on_click.
+  # Add the button to the window's view. A click finishes what was being
+  # typed in the window, then runs on_click.
   #
   def make_view( window_view, parent )
-    return window_view.add_button( parent, view_settings ) { run_desktop_script ON_CLICK }
+    return window_view.add_button( parent, view_settings ) do
+      own_window&.finish_entries
+      run_desktop_script ON_CLICK
+    end
   end
 
 
@@ -173,6 +174,7 @@ class DesktopButton < Gloo::Core::Obj
         '{label} (string) — the text on the button. Blank means the button\'s name.',
         '{look} (string) — button (the default), or link: shown as a link (link colour, hand cursor), still running on_click.',
         '{on_click} (script) — run when the button is clicked.',
+        '{default} (boolean) — the window\'s default button: Enter clicks it, unless the control with the focus uses Enter itself (a field with on_submit, a multiline field). Missing means no; not for look : link.',
         '{enabled} (boolean) — can it be clicked? Missing means yes.',
         '{style} (alias) — a text style (see the label object). For a link-look button, its align places the link in a vertical panel.',
         '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
@@ -191,7 +193,7 @@ class DesktopButton < Gloo::Core::Obj
         'Could not click {button}: it is disabled. (It, or a panel it is in, is disabled.)',
         'An error in on_click is reported with where it happened, and the window carries on.'
       ],
-      :notes => 'While the window is open, a change to label or enabled shows at once; a change to look shows when the window next opens. ' \
+      :notes => 'While the window is open, a change to label or enabled shows at once; a change to look or default shows when the window next opens. ' \
               'A button does something in the app; to go to a web page, use a link.',
       :examples => <<~EXAMPLES.strip
         greet [button] :

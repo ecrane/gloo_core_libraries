@@ -6,7 +6,8 @@
 # with two sizers: an inner one that lays out its elements (vertical
 # or horizontal) and an outer one across it that gives the padding,
 # places the group (valign for a vertical panel, align for a
-# horizontal one) and, with a frame, draws the box. A disabled or
+# horizontal one) and, with a frame, draws the box. A form's inner
+# sizer is a grid of two columns, labels and controls. A disabled or
 # hidden wx panel disables or hides everything in it.
 #
 # Every call back into gloo (closing, shown, a click) goes through the
@@ -104,6 +105,12 @@ module DesktopBackend
 
     attr_reader :wx, :container, :indent
 
+    # The space between a form's labels and its controls.
+    LABEL_GAP = 8
+    # How far down a label starts beside a tall control, to line up with
+    # its first line.
+    TALL_LABEL_DROP = 3
+
     #
     # Make the panel inside the parent wx window, with its settings.
     # indent is how much narrower than the window its inside is, for
@@ -113,8 +120,9 @@ module DesktopBackend
       @window_view = window_view
       @settings = settings
       @vertical = settings[ :layout ] != 'horizontal'
+      @form = settings[ :layout ] == 'form'
       @wx = ::Wx::Panel.new( parent_wx )
-      @inner = ::Wx::BoxSizer.new( @vertical ? ::Wx::VERTICAL : ::Wx::HORIZONTAL )
+      @inner = make_inner( settings )
       make_outer( settings )
       @inner_item = @outer.add( @inner, 1, group_flag | ::Wx::ALL, settings[ :padding ] )
       @wx.set_sizer( @outer )
@@ -127,16 +135,20 @@ module DesktopBackend
     # Add an element's wx window: after the spacing, placed by the
     # panel's alignment, or taking the leftover space if it stretches.
     # expand: fill the panel across (for text aligned within itself).
+    # one_line: only as tall as it is, even when it stretches along a
+    # horizontal panel (a one-line field).
     # align: where it sits across a vertical panel (left, center,
     # right), in place of the panel's own align.
     #
-    def add_item( window, settings, expand: false, align: nil )
+    def add_item( window, settings, expand: false, align: nil, one_line: false )
+      return add_to_form( window, settings, expand ) if @form
+
       @inner.add_spacer( @settings[ :spacing ] ) if @count.positive?
       @count += 1
       if settings[ :stretch ]
         # The elements now fill the panel both ways.
         @inner_item.set_flag( ::Wx::EXPAND | ::Wx::ALL )
-        @inner.add( window, 1, ::Wx::EXPAND )
+        @inner.add( window, 1, one_line && !@vertical ? item_flag : ::Wx::EXPAND )
       elsif expand
         @inner.add( window, 0, ::Wx::EXPAND )
       elsif align && @vertical
@@ -144,6 +156,21 @@ module DesktopBackend
       else
         @inner.add( window, 0, item_flag )
       end
+    end
+
+    #
+    # Add the next control's label to a form (blank for none), in the left
+    # column, right-aligned.
+    #
+    def add_row_label( settings )
+      return WxRowLabelView.new( self, @inner, settings )
+    end
+
+    #
+    # Are the panel's elements laid out top to bottom?
+    #
+    def vertical?
+      return @vertical
     end
 
     #
@@ -172,6 +199,32 @@ module DesktopBackend
 
 
     private
+
+    #
+    # The inner sizer, that lays out the elements. In a form, the
+    # controls' column takes the width left by the labels.
+    #
+    def make_inner( settings )
+      return ::Wx::BoxSizer.new( @vertical ? ::Wx::VERTICAL : ::Wx::HORIZONTAL ) unless @form
+
+      grid = ::Wx::FlexGridSizer.new( 2, settings[ :spacing ], LABEL_GAP )
+      grid.add_growable_col( 1 )
+      return grid
+    end
+
+    #
+    # Add an element to a form's right column. One that stretches has its
+    # row take the leftover height.
+    #
+    def add_to_form( window, settings, expand )
+      if settings[ :stretch ]
+        @inner_item.set_flag( ::Wx::EXPAND | ::Wx::ALL )
+        @inner.add_growable_row( @count )
+      end
+      flag = expand || settings[ :stretch ] ? ::Wx::EXPAND : ::Wx::ALIGN_CENTER_VERTICAL
+      @inner.add( window, 0, flag )
+      @count += 1
+    end
 
     #
     # The outer sizer, across the inner one: a box with a frame.
@@ -205,6 +258,35 @@ module DesktopBackend
       return WxNames.halign( @settings[ :align ] ) if @vertical
 
       return WxNames.valign( @settings[ :valign ] )
+    end
+
+  end
+
+  #
+  # A control's label in a form's left column.
+  #
+  class WxRowLabelView
+
+    #
+    # Make the label in the form's grid.
+    #
+    def initialize( panel, grid, settings )
+      @wx = ::Wx::StaticText.new( panel.container, label: settings[ :text ] )
+      if settings[ :tall ]
+        grid.add( @wx, 0, ::Wx::ALIGN_RIGHT | ::Wx::ALIGN_TOP | ::Wx::TOP, WxPanelView::TALL_LABEL_DROP )
+      else
+        grid.add( @wx, 0, ::Wx::ALIGN_RIGHT | ::Wx::ALIGN_CENTER_VERTICAL )
+      end
+      update( settings )
+    end
+
+    #
+    # The label changed while the window is open, or is shown or hidden
+    # with its control. The control's own update lays the window out.
+    #
+    def update( settings )
+      @wx.set_label( settings[ :text ] )
+      @wx.show( settings[ :visible ] )
     end
 
   end
@@ -279,7 +361,9 @@ module DesktopBackend
       @base_colour = @wx.get_foreground_colour
       panel.add_item( @wx, settings )
       backend = window_view.backend
-      @wx.evt_button( @wx.id ) { backend.run_gloo( &on_click ) }
+      # Enter clicks the default button even while it's hidden: not then.
+      @wx.evt_button( @wx.id ) { backend.run_gloo( &on_click ) if @wx.is_shown_on_screen }
+      @wx.set_default if settings[ :default ]
       update( settings, relayout: false )
     end
 
@@ -535,6 +619,305 @@ module DesktopBackend
       image.init_alpha
       image.set_alpha( 0, 0, 0 )
       return image.resize( ::Wx::Size.new( width, height ), ::Wx::Point.new( 0, 0 ) )
+    end
+
+  end
+
+  #
+  # What the input controls in a wx window share: focus, and passing on
+  # what a person does to the owner. Each one sets @wx, its wx control.
+  #
+  class WxInputView
+
+    #
+    # Set up the view for its owner ([field], [checkbox]…).
+    #
+    def initialize( window_view, owner )
+      @window_view = window_view
+      @owner = owner
+    end
+
+    #
+    # Give the control the focus. (On a Mac, a checkbox only takes it
+    # with Keyboard navigation on, in System Settings.)
+    #
+    def focus
+      @wx.set_focus
+    end
+
+
+    private
+
+    #
+    # Show or hide it, enable or disable it, and lay the window out
+    # again.
+    #
+    def show_state( settings, relayout )
+      @wx.show( settings.fetch( :visible, true ) )
+      @wx.enable( settings[ :enabled ] )
+      @window_view.relayout if relayout
+    end
+
+    #
+    # Follow the focus. The events are skipped (passed on), or the
+    # native control wouldn't act on them.
+    #
+    def watch_focus( control = @wx )
+      control.evt_set_focus do |event|
+        to_gloo { @owner.view_focused }
+        event.skip
+      end
+      control.evt_kill_focus do |event|
+        to_gloo { @owner.view_blurred }
+        event.skip
+      end
+    end
+
+    #
+    # Run a person's action in gloo; nothing once the window is closing
+    # (wx takes the focus away as it goes).
+    #
+    def to_gloo( &block )
+      @window_view.backend.run_gloo( &block ) if @window_view.open?
+    end
+
+  end
+
+  #
+  # A field in a wx window: a text box, of one line or several. The
+  # [field] keeps the value; the view shows what it's given and passes on
+  # what a person does.
+  #
+  class WxFieldView < WxInputView
+
+    # The least width of a field, and height of a multiline one. A field
+    # in a vertical panel fills it across.
+    MIN_WIDTH = 160
+    MIN_MULTILINE_HEIGHT = 80
+
+    #
+    # Make the field in the panel, for its owner ([field]). Only a field
+    # with on_submit asks for Enter (TE_PROCESS_ENTER); otherwise it goes
+    # to the window's default button.
+    #
+    def initialize( window_view, panel, settings, owner )
+      super( window_view, owner )
+      multiline = settings[ :multiline ]
+      style = 0
+      style |= ::Wx::TE_MULTILINE if multiline
+      style |= ::Wx::TE_PROCESS_ENTER if settings[ :submits ]
+      @wx = ::Wx::TextCtrl.new( panel.container, style: style )
+      @wx.set_min_size( ::Wx::Size.new( MIN_WIDTH, multiline ? MIN_MULTILINE_HEIGHT : -1 ) )
+      panel.add_item( @wx, settings, expand: panel.vertical?, one_line: !multiline )
+      update( settings, relayout: false )
+      watch( settings[ :submits ] )
+    end
+
+    #
+    # Type, as a person would: replaces the text, with the same wx event
+    # typing sends (set_value fires it).
+    #
+    def type( text )
+      @wx.set_value( text )
+    end
+
+    #
+    # Press Enter in a field that uses it, as a person would: the same wx
+    # event.
+    #
+    def press_enter
+      event = ::Wx::CommandEvent.new( ::Wx::EVT_TEXT_ENTER, @wx.id )
+      @wx.event_handler.process_event( event )
+    end
+
+    #
+    # The field's settings changed while the window is open. The text is
+    # written only when it differs, and with change_value (no text
+    # event), so it isn't taken for typing.
+    #
+    def update( settings, relayout: true )
+      @wx.change_value( settings[ :text ] ) unless @wx.get_value == settings[ :text ]
+      show_state( settings, relayout )
+    end
+
+
+    private
+
+    #
+    # Follow what a person does. wx only lets a field made to process
+    # Enter (submits) listen for it.
+    #
+    def watch( submits )
+      @wx.evt_text( @wx.id ) { to_gloo { @owner.view_entered( @wx.get_value ) } }
+      @wx.evt_text_enter( @wx.id ) { to_gloo { @owner.view_submitted } } if submits
+      watch_focus
+    end
+
+  end
+
+  #
+  # A checkbox in a wx window, with its text beside it.
+  #
+  class WxCheckboxView < WxInputView
+
+    #
+    # Make the checkbox in the panel, for its owner ([checkbox]).
+    #
+    def initialize( window_view, panel, settings, owner )
+      super( window_view, owner )
+      @wx = ::Wx::CheckBox.new( panel.container, label: settings[ :text ] )
+      panel.add_item( @wx, settings )
+      update( settings, relayout: false )
+      @wx.evt_checkbox( @wx.id ) { to_gloo { @owner.view_entered( @wx.is_checked ) } }
+      watch_focus
+    end
+
+    #
+    # Click the checkbox, as a person would: it changes, and sends the
+    # same wx event.
+    #
+    def click
+      @wx.set_value( !@wx.is_checked )
+      event = ::Wx::CommandEvent.new( ::Wx::EVT_CHECKBOX, @wx.id )
+      @wx.event_handler.process_event( event )
+    end
+
+    #
+    # The checkbox's settings changed while the window is open. (Setting
+    # it from code sends no wx event.)
+    #
+    def update( settings, relayout: true )
+      @wx.set_label( settings[ :text ] )
+      @wx.set_value( settings[ :checked ] )
+      show_state( settings, relayout )
+    end
+
+  end
+
+  #
+  # A drop-down in a wx window. The [choice] keeps the options and the
+  # value; the view works by position in the list.
+  #
+  class WxChoiceView < WxInputView
+
+    #
+    # Make the drop-down in the panel, for its owner ([choice]).
+    #
+    def initialize( window_view, panel, settings, owner )
+      super( window_view, owner )
+      @options = settings[ :options ]
+      @wx = ::Wx::Choice.new( panel.container, choices: @options )
+      panel.add_item( @wx, settings, one_line: true )
+      update( settings, relayout: false )
+      @wx.evt_choice( @wx.id ) { to_gloo { @owner.view_picked( @wx.get_selection ) } }
+      watch_focus
+    end
+
+    #
+    # Pick the option at a position, as a person would: it's selected, and
+    # sends the same wx event.
+    #
+    def pick( index )
+      @wx.set_selection( index )
+      event = ::Wx::CommandEvent.new( ::Wx::EVT_CHOICE, @wx.id )
+      @wx.event_handler.process_event( event )
+    end
+
+    #
+    # The drop-down's settings changed while the window is open. (Setting
+    # it from code sends no wx event.) New options are put in first, as
+    # that loses which one is selected.
+    #
+    def update( settings, relayout: true )
+      unless settings[ :options ] == @options
+        @options = settings[ :options ]
+        @wx.set( @options )
+        @wx.invalidate_best_size
+      end
+      @wx.set_selection( settings[ :picked ] || ::Wx::NOT_FOUND )
+      show_state( settings, relayout )
+    end
+
+  end
+
+  #
+  # A date picker in a wx window: a checkbox (if it can be blank), then
+  # the native picker, hidden while there's no date. The native picker
+  # can't be empty.
+  #
+  class WxDatePickerView < WxInputView
+
+    #
+    # Make the date picker in the panel, for its owner ([date_picker]).
+    #
+    def initialize( window_view, panel, settings, owner )
+      super( window_view, owner )
+      @wx = ::Wx::Panel.new( panel.container )
+      row = ::Wx::BoxSizer.new( ::Wx::HORIZONTAL )
+      make_checkbox( row ) if settings[ :allow_blank ]
+      make_picker( row )
+      @wx.set_sizer( row )
+      panel.add_item( @wx, settings, one_line: true )
+      update( settings, relayout: false )
+    end
+
+    #
+    # Pick a date (nil for none), as a person would.
+    #
+    def pick( date )
+      show_date( date )
+      to_gloo { @owner.view_entered( date ) }
+    end
+
+    #
+    # Give it the focus: the picker, or with no date, the checkbox.
+    #
+    def focus
+      ( @picker.is_shown ? @picker : @checkbox ).set_focus
+    end
+
+    #
+    # The date picker's settings changed while the window is open.
+    # (Setting it from code sends no wx event.)
+    #
+    def update( settings, relayout: true )
+      show_date( settings[ :date ] )
+      show_state( settings, relayout )
+    end
+
+
+    private
+
+    #
+    # The checkbox for having a date. Ticked, it's today.
+    #
+    def make_checkbox( row )
+      @checkbox = ::Wx::CheckBox.new( @wx, label: '' )
+      row.add( @checkbox, 0, ::Wx::ALIGN_CENTER_VERTICAL | ::Wx::RIGHT, 4 )
+      @checkbox.evt_checkbox( @checkbox.id ) { pick( @checkbox.is_checked ? ::Date.today : nil ) }
+      watch_focus( @checkbox )
+    end
+
+    #
+    # The native picker, with a calendar that drops down. It keeps its
+    # space while it's hidden, so nothing moves.
+    #
+    def make_picker( row )
+      style = ::Wx::DP_DROPDOWN | ::Wx::DP_SHOWCENTURY
+      @picker = ::Wx::DatePickerCtrl.new( @wx, dt: ::Date.today, style: style )
+      row.add( @picker, 0, ::Wx::ALIGN_CENTER_VERTICAL | ::Wx::RESERVE_SPACE_EVEN_IF_HIDDEN )
+      @picker.evt_date_changed( @picker.id ) { to_gloo { @owner.view_entered( @picker.get_value.to_date ) } }
+      watch_focus( @picker )
+    end
+
+    #
+    # Show a date, or none: the checkbox unticked and the picker hidden.
+    # Without a checkbox, none shows as today.
+    #
+    def show_date( date )
+      @checkbox&.set_value( !date.nil? )
+      @picker.set_value( date || ::Date.today )
+      @picker.show( !date.nil? || @checkbox.nil? )
     end
 
   end
@@ -851,6 +1234,34 @@ module DesktopBackend
     #
     def add_table( parent, settings, owner )
       return WxTableView.new( self, parent, settings, owner )
+    end
+
+    #
+    # Add a field to the parent, for its owner ([field]).
+    #
+    def add_field( parent, settings, owner )
+      return WxFieldView.new( self, parent, settings, owner )
+    end
+
+    #
+    # Add a checkbox to the parent, for its owner ([checkbox]).
+    #
+    def add_checkbox( parent, settings, owner )
+      return WxCheckboxView.new( self, parent, settings, owner )
+    end
+
+    #
+    # Add a drop-down to the parent, for its owner ([choice]).
+    #
+    def add_choice( parent, settings, owner )
+      return WxChoiceView.new( self, parent, settings, owner )
+    end
+
+    #
+    # Add a date picker to the parent, for its owner ([date_picker]).
+    #
+    def add_date_picker( parent, settings, owner )
+      return WxDatePickerView.new( self, parent, settings, owner )
     end
 
     #

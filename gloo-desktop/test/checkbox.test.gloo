@@ -1,0 +1,67 @@
+#
+# checkbox tests
+# In Test mode the desktop uses the fake backend: no screen. click acts
+# as a person would.
+#
+load lib desktop
+
+tests [can] :
+  checkboxes [can] :
+
+    click_it [test] :
+      description [string] : a click ticks it, then unticks it, and runs on_change each time
+      changes [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            favorite [checkbox] :
+              value [bool] : false
+              on_change [script] :
+                put tests.checkboxes.click_it.changes + 1 into tests.checkboxes.click_it.changes
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.favorite to click
+        eval ^.w.content.elements.favorite.value = true
+        assert "expected a click to tick it"
+        tell ^.w.content.elements.favorite to click
+        eval ^.w.content.elements.favorite.value = false
+        assert "expected a second click to untick it"
+        eval ^.changes = 2
+        assert "expected on_change for each click"
+        tell ^.d to stop
+
+    click_through_alias [test] :
+      description [string] : clicking one whose value is an alias changes the target
+      backups [bool] : false
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            backups [checkbox] :
+              value [alias] : tests.checkboxes.click_through_alias.backups
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.backups to click
+        eval ^.backups = true
+        assert "expected the target to change"
+        tell ^.d to stop
+
+    click_disabled [test] :
+      description [string] : clicking a disabled checkbox is an error, and it is false
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            favorite [checkbox] :
+              enabled [bool] : false
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.favorite to click
+        refute "expected it to be false"
+        tell ^.d to stop

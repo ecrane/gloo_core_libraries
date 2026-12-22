@@ -2,7 +2,7 @@
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
 # What every control in a window shares ([panel], [label], [button],
-# [image], [link]): being shown or hidden (visible, tell … to hide /
+# [image], [link], [field]…): being shown or hidden (visible, tell … to hide /
 # show), enabled, stretch. Included in the control's class, which
 # defines:
 #   make_view( window_view, parent )  add itself to the window's view
@@ -26,6 +26,7 @@ module DesktopControl
   STRETCH = 'stretch'.freeze
   ENABLED = 'enabled'.freeze
   VISIBLE = 'visible'.freeze
+  CAPTION = 'caption'.freeze
 
   # The messages every control receives.
   CONTROL_MESSAGES = %w[hide show].freeze
@@ -88,6 +89,29 @@ module DesktopControl
   end
 
   #
+  # Are the panels the control is in enabled? A disabled panel disables
+  # what's in it.
+  #
+  def panels_enabled?
+    o = parent
+    while o
+      return false if o.is_a?( DesktopPanel ) && !o.enabled?
+
+      o = o.parent
+    end
+    return true
+  end
+
+  #
+  # The window the control is in, or nil.
+  #
+  def own_window
+    o = parent
+    o = o.parent while o && !o.is_a?( DesktopWindow )
+    return o
+  end
+
+  #
   # As the window starts to open, after on_open and before any view is
   # built: a control that makes or sets children others may bind to
   # (a table's shown_count) does it here. Nothing for most controls.
@@ -101,8 +125,35 @@ module DesktopControl
   # so it can forget its view when the window closes.
   #
   def build_view( window_view, parent, built )
+    # In a form, its label goes in first, on the left.
+    @row_label = parent.add_row_label( row_label_settings ) if in_form?
     @view = make_view( window_view, parent )
     built << self
+  end
+
+  #
+  # Is the control in a panel laid out as a form?
+  #
+  def in_form?
+    panel = parent&.parent
+    return panel.is_a?( DesktopPanel ) && panel.form?
+  end
+
+  #
+  # Its label in a form panel: its caption, or nil for none. (An input
+  # control always has one: DesktopInput.)
+  #
+  def form_label
+    caption = find_child_value( CAPTION ).to_s
+    return caption.empty? ? nil : caption
+  end
+
+  #
+  # Is the control more than a line tall? Its label in a form is then at
+  # its top, not its middle.
+  #
+  def tall?
+    return false
   end
 
   #
@@ -110,15 +161,16 @@ module DesktopControl
   #
   def forget_view
     @view = nil
+    @row_label = nil
   end
 
   #
   # The settings the control follows while its window is open: visible,
-  # and its class's FOLLOWED. Any of them can be an alias to another
+  # caption, and its class's FOLLOWED. Any of them can be an alias to another
   # object, which it then follows too (DesktopBindings).
   #
   def followed_settings
-    return [ VISIBLE, *self.class::FOLLOWED ]
+    return [ VISIBLE, CAPTION, *self.class::FOLLOWED ]
   end
 
   #
@@ -130,11 +182,20 @@ module DesktopControl
     return unless @view
     return unless followed_settings.include?( name )
 
+    @row_label&.update( row_label_settings ) if [ VISIBLE, CAPTION ].include?( name )
     @view.update( view_settings )
   end
 
 
   private
+
+  #
+  # The settings of its label in a form, as the backend wants them. The
+  # label is hidden along with the control.
+  #
+  def row_label_settings
+    return { text: form_label.to_s, tall: tall?, visible: visible? }
+  end
 
   #
   # Set a boolean setting (enabled, visible) from a message, adding the

@@ -15,7 +15,7 @@ module DesktopBackend
   #
   class FakeControlView
 
-    attr_reader :kind, :settings, :children, :updates
+    attr_reader :kind, :settings, :children, :updates, :row_labels
 
     #
     # Set up the control: its kind (:panel, :label, :button, :image,
@@ -27,7 +27,16 @@ module DesktopBackend
       @settings = settings
       @on_click = on_click
       @children = []
+      @row_labels = []
       @updates = 0
+    end
+
+    #
+    # Add the label of the next control to a form panel.
+    #
+    def add_row_label( settings )
+      @row_labels << FakeControlView.new( :row_label, settings )
+      return @row_labels.last
     end
 
     #
@@ -99,6 +108,112 @@ module DesktopBackend
     #
     def click_heading( column )
       @owner.view_sorted( column )
+    end
+
+  end
+
+  #
+  # An input control in a fake window. What a person does calls the
+  # owner back, at once. Here, what they share: the focus arriving and
+  # leaving.
+  #
+  class FakeInputView < FakeControlView
+
+    #
+    # Set up the control for its owner, with its settings.
+    #
+    def initialize( kind, window_view, settings, owner )
+      super( kind, settings )
+      @window_view = window_view
+      @owner = owner
+    end
+
+    #
+    # Give the control the focus.
+    #
+    def focus
+      @window_view.move_focus( self )
+    end
+
+    #
+    # The focus arrived.
+    #
+    def focused
+      @owner.view_focused
+    end
+
+    #
+    # The focus left.
+    #
+    def blurred
+      @owner.view_blurred
+    end
+
+  end
+
+  #
+  # A field in a fake window.
+  #
+  class FakeFieldView < FakeInputView
+
+    #
+    # Type, as a person would: the field holds the text.
+    #
+    def type( text )
+      @settings = @settings.merge( text: text )
+      @owner.view_entered( text )
+    end
+
+    #
+    # Press Enter in a field that uses it, as a person would.
+    #
+    def press_enter
+      @owner.view_submitted
+    end
+
+  end
+
+  #
+  # A checkbox in a fake window.
+  #
+  class FakeCheckboxView < FakeInputView
+
+    #
+    # Click the checkbox, as a person would: it's ticked, or unticked.
+    #
+    def click
+      @settings = @settings.merge( checked: !@settings[ :checked ] )
+      @owner.view_entered( @settings[ :checked ] )
+    end
+
+  end
+
+  #
+  # A drop-down in a fake window.
+  #
+  class FakeChoiceView < FakeInputView
+
+    #
+    # Pick the option at a position, as a person would.
+    #
+    def pick( index )
+      @settings = @settings.merge( picked: index )
+      @owner.view_picked( index )
+    end
+
+  end
+
+  #
+  # A date picker in a fake window.
+  #
+  class FakeDatePickerView < FakeInputView
+
+    #
+    # Pick a date (nil for none), as a person would.
+    #
+    def pick( date )
+      @settings = @settings.merge( date: date )
+      @owner.view_entered( date )
     end
 
   end
@@ -177,6 +292,46 @@ module DesktopBackend
     #
     def add_table( parent, settings, owner )
       return add( parent, FakeTableView.new( settings, owner ) )
+    end
+
+    #
+    # Add a field to the parent, for its owner ([field]).
+    #
+    def add_field( parent, settings, owner )
+      return add( parent, FakeFieldView.new( :field, self, settings, owner ) )
+    end
+
+    #
+    # Add a checkbox to the parent, for its owner ([checkbox]).
+    #
+    def add_checkbox( parent, settings, owner )
+      return add( parent, FakeCheckboxView.new( :checkbox, self, settings, owner ) )
+    end
+
+    #
+    # Add a drop-down to the parent, for its owner ([choice]).
+    #
+    def add_choice( parent, settings, owner )
+      return add( parent, FakeChoiceView.new( :choice, self, settings, owner ) )
+    end
+
+    #
+    # Add a date picker to the parent, for its owner ([date_picker]).
+    #
+    def add_date_picker( parent, settings, owner )
+      return add( parent, FakeDatePickerView.new( :date_picker, self, settings, owner ) )
+    end
+
+    #
+    # Move the focus to a control: it leaves the one that had it first.
+    #
+    def move_focus( control )
+      return if control.equal?( @focus )
+
+      last = @focus
+      @focus = control
+      last&.blurred
+      control.focused
     end
 
     #

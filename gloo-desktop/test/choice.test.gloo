@@ -1,0 +1,92 @@
+#
+# choice tests
+# In Test mode the desktop uses the fake backend: no screen. pick acts
+# as a person would.
+#
+load lib desktop
+
+tests [can] :
+  choices [can] :
+
+    pick_one [test] :
+      description [string] : picking an option stores its value and runs on_change
+      changes [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            medium [choice] :
+              value [string] : Book
+              options [can] :
+                Book : Book
+                Audio_book : audio
+              on_change [script] :
+                put tests.choices.pick_one.changes + 1 into tests.choices.pick_one.changes
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.medium to pick 'audio'
+        eval ^.w.content.elements.medium.value = 'audio'
+        assert "expected the option's value to be stored"
+        eval ^.changes = 1
+        assert "expected on_change to run once"
+        tell ^.d to stop
+
+    pick_from_array [test] :
+      description [string] : options can point to an array, whose items are stored
+      sizes [array] :
+        small
+        large
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            size [choice] :
+              value [string] :
+              options [alias] : tests.choices.pick_from_array.sizes
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.size to pick 'large'
+        eval ^.w.content.elements.size.value = 'large'
+        assert "expected the item to be stored"
+        tell ^.d to stop
+
+    pick_not_an_option [test] :
+      description [string] : picking what isn't an option is an error, it is false, and the value stays
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            medium [choice] :
+              value [string] : Book
+              options [can] :
+                Book : Book
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.medium to pick 'Vinyl'
+        refute "expected it to be false"
+        eval ^.w.content.elements.medium.value = 'Book'
+        assert "expected the value to stay"
+        tell ^.d to stop
+
+    value_not_an_option [test] :
+      description [string] : a value that isn't an option warns and is left alone
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            medium [choice] :
+              value [string] : Vinyl
+              options [can] :
+                Book : Book
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval ^.w.content.elements.medium.value = 'Vinyl'
+        assert "expected the value to be left alone"
+        tell ^.d to stop

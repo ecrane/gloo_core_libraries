@@ -47,11 +47,15 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 
 - `desktop` — the desktop app: started, it's the running app and runs the desktop loop
 - `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`
-- `panel` — a panel of controls, laid out vertically or horizontally, with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
+- `panel` — a panel of controls, laid out vertically, horizontally or as a `form` (labels on the left), with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
 - `label` — text in a window, optionally wrapped
-- `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `look : link` it looks like a link but still runs `on_click`
+- `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `default : true`, Enter clicks it. With `look : link` it looks like a link but still runs `on_click`
 - `image` (shortcut `img`) — a picture from a file, fitted to a box (`contain`, `cover` or `stretch`); can run `on_click`
 - `link` — a link to a web page: `text` and `url`; clicked, it opens the browser. It has no script: buttons do things in the app, links go to the web
+- `field` — a box to type text in, of one line or several (`multiline`). What's typed goes into `value`. `on_change`, `on_submit` (Enter), `on_gain_focus`, `on_lose_focus`; `type`, `press_enter` and `focus` do what a person would
+- `checkbox` (shortcut `chk`) — a box to tick, with its `caption` beside it (or its name, made readable). Ticked, `value` is true. `on_change`; `click` and `focus` do what a person would
+- `choice` — a drop-down for a short list: `options`, each child's name shown and its value stored (or an alias to such a container, or to an array); `value` is the one picked. `on_change`; `pick` and `focus` do what a person would
+- `date_picker` (shortcut `datep`) — a date to type or pick from a calendar, with a checkbox in front for no date (`allow_blank`, on unless it's false; then a blank value is set to today). `on_change`; `pick` and `focus` do what a person would
 - `table_view` (shortcut `tblv`) — rows of data in columns, with an optional search box; click a heading to sort, double-click or Enter to open a row (`on_open`). `selected` follows the selected row, `on_select` runs when it changes, and `shown_count` is how many rows show. `reload`, `sort`, `open`
 
 - `menu_bar` — the app's menu bar, on the desktop: the app's own menus, plus About, Quit, Close, Edit and Window, each switched off with an `include_…` setting
@@ -142,6 +146,56 @@ count [label] :
 ```
 
 With `data` an array, the table follows its adds and removes (`tell books.all to add_new 'can'`) without being told. A change inside a row isn't followed: `tell … to reload` after one. Sorting is the table's own order, never the data's; blanks go last both ways. The selection stays on the same row across a reload, sort or search, with `selected` pointed at its new path; when its row is removed or hidden by the search, it's cleared. The table never moves the selection by itself: a script points `selected` at a row to select it.
+
+A field's `value` is set as the person types, converted by its type, and anything else bound to it follows. The value can be an alias to data elsewhere, which typing then changes. `on_change` runs when a person changes the value, not when a script does. Text that doesn't suit the value's type (letters in a decimal) is warned about only once it's finished: when the focus leaves, on Enter, when a button is clicked, or as the window closes. Then the field shows the value it was made into. Enter runs the field's `on_submit`; without one, it clicks the window's default button:
+
+```gloo
+elements [can] :
+  user_name [field] :
+    value [alias] : app.settings.user_name
+  notes [field] :
+    value [text] :
+    multiline [bool] : true
+    stretch [bool] : true
+  done [button] :
+    label [string] : Done
+    default [bool] : true
+    on_click [script] :
+      tell settings_window to close
+```
+
+`tell … to type 'text'`, `press_enter` and `focus` act as a person would, so a test can fill in a form. To put the cursor in the first field when a form opens, `focus` it in the window's `on_shown`.
+
+A choice's options are written out, or kept elsewhere and pointed to. An underscore in an option's name shows as a space:
+
+```gloo
+medium [choice] :
+  value [string] : Book
+  options [can] :
+    Book : Book
+    iBook : iBook
+    Audio_book : audio
+```
+
+A value that isn't one of the options shows as nothing picked, with a warning, and stays as it is until a person picks.
+
+With `layout : form`, a panel lines its controls up in two columns, each input control labelled with its name made readable, or its `caption`. Anything else (a button, a panel of buttons) sits in the right column, with a label only if it has a `caption`:
+
+```gloo
+details [panel] :
+  layout [string] : form
+  elements [can] :
+    title [field] :
+      value [string] :
+    favorite [checkbox] :
+      value [bool] :
+    last_read_at [date_picker] :
+      caption [string] : Last read
+      value [date] :
+    save [button] :
+      label [string] : Save
+      default [bool] : true
+```
 
 ## Requirements
 

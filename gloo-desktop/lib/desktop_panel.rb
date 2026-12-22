@@ -6,7 +6,8 @@
 # as needed (Design Q8).
 #
 # Settings on the panel, displayed things in its elements:
-#   layout   vertical (top to bottom) or horizontal (left to right)
+#   layout   vertical (top to bottom), horizontal (left to right), or
+#            form (two columns: each control's label, then the control)
 #   spacing  pixels between elements
 #   padding  pixels around them, inside the panel
 #   align    left, center or right: where elements sit across the panel
@@ -35,7 +36,8 @@ class DesktopPanel < Gloo::Core::Obj
 
   VERTICAL = 'vertical'.freeze
   HORIZONTAL = 'horizontal'.freeze
-  LAYOUTS = [ VERTICAL, HORIZONTAL ].freeze
+  FORM = 'form'.freeze
+  LAYOUTS = [ VERTICAL, HORIZONTAL, FORM ].freeze
   ALIGNS = %w[left center right].freeze
   VALIGNS = %w[top center bottom].freeze
 
@@ -70,6 +72,21 @@ class DesktopPanel < Gloo::Core::Obj
   #
   def content?
     return parent.is_a?( DesktopWindow )
+  end
+
+  #
+  # Is it laid out as a form? Each element then has a label on the left:
+  # its caption, or for an input control, its name made readable.
+  #
+  def form?
+    return find_child_value( LAYOUT ).to_s.strip == FORM
+  end
+
+  #
+  # A panel is more than a line tall.
+  #
+  def tall?
+    return true
   end
 
 
@@ -194,7 +211,7 @@ class DesktopPanel < Gloo::Core::Obj
       :shortcut => KEYWORD_SHORT,
       :description => 'A panel of controls in a window, laid out in order. A window\'s controls are in its content panel; panels nest, as deep as needed.',
       :children => [
-        '{layout} (string) — vertical (top to bottom) or horizontal (left to right). Missing means vertical.',
+        '{layout} (string) — vertical (top to bottom), horizontal (left to right), or form (labels on the left, controls on the right: see Notes). Missing means vertical.',
         "{spacing} (integer) — pixels between elements. Missing means #{DEFAULT_SPACING}.",
         "{padding} (integer) — pixels around the elements, inside the panel. Missing means #{DEFAULT_CONTENT_PADDING} for a window's content panel, #{DEFAULT_PADDING} for a panel inside it.",
         '{align} (string) — left, center or right: where the elements sit across the panel. Missing means left.',
@@ -204,7 +221,7 @@ class DesktopPanel < Gloo::Core::Obj
         '{visible} (boolean) — shown or hidden. Missing means shown.',
         '{enabled} (boolean) — enabled or disabled, with everything in it. Missing means enabled.',
         '{stretch} (boolean) — take the leftover space in the panel this one is in.',
-        '{elements} (container) — the controls, in order: labels, buttons, images, panels.'
+        '{elements} (container) — the controls, in order: labels, buttons, images, links, fields, checkboxes, choices, date pickers, tables, panels.'
       ],
       :messages => [
         'hide — Hide the panel and what is in it (sets visible).',
@@ -213,11 +230,14 @@ class DesktopPanel < Gloo::Core::Obj
         'enable — Enable it again.'
       ],
       :errors => [
-        "A warning for a setting that isn't one of its choices ({panel}: '{value}' is not a layout (vertical, horizontal); using vertical.)",
+        "A warning for a setting that isn't one of its choices ({panel}: '{value}' is not a layout (vertical, horizontal, form); using vertical.)",
         'A warning for an element that is not a control ({element} is not a control, so it is not shown.)'
       ],
       :notes => 'While the window is open, visible and enabled take effect at once; the other settings are read when the window opens. ' \
-                'Any control in a panel\'s elements can have stretch.',
+                'Any control in a panel\'s elements can have stretch. ' \
+                'In a form, a field, checkbox, choice or date picker is labelled with its name, made readable (last_read_at is Last read at), or its caption. ' \
+                'Any other element (a button, a panel of buttons, a label) has a label only if it has a caption; it sits in the right column. ' \
+                'align does not move the controls in a form. A change to a caption shows at once.',
       :examples => <<~EXAMPLES.strip
         content [panel] :
           layout [string] : vertical
@@ -232,6 +252,14 @@ class DesktopPanel < Gloo::Core::Obj
               elements [can] :
                 ok [button] :
                 cancel [button] :
+
+        details [panel] :
+          layout [string] : form
+          elements [can] :
+            title [field] :
+              value [string] :
+            last_read_at [date_picker] :
+              caption [string] : Last read
       EXAMPLES
     }
   end

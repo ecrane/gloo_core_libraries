@@ -73,6 +73,22 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
   #
+  # The window's default button, the one Enter clicks, or nil. With more
+  # than one, the last (as wx does).
+  #
+  def default_button
+    return controls.reverse.find { |c| c.is_a?( DesktopButton ) && c.default? }
+  end
+
+  #
+  # Finish what's been typed in the window's input controls: warn about
+  # what doesn't suit its value, and show the value (DesktopInput).
+  #
+  def finish_entries
+    controls.each { |c| c.finish_entry if c.is_a?( DesktopInput ) }
+  end
+
+  #
   # The settings the window follows while it's open. Its title can be
   # an alias to another object, which it then follows (DesktopBindings).
   #
@@ -227,9 +243,11 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
   #
-  # Called by the view as the window closes, while it's still there.
+  # Called by the view as the window closes, while it's still there:
+  # what was being typed is finished, and on_closing runs.
   #
   def view_closing
+    finish_entries
     run_desktop_script ON_CLOSING
   end
 
