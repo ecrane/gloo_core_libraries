@@ -219,6 +219,94 @@ module DesktopBackend
   end
 
   #
+  # A picker in a fake window, and its list when it's open. What a person
+  # does there is passed on as the real one does.
+  #
+  class FakePickerView < FakeInputView
+
+    # The list open now (a DesktopPickList), and how it was opened.
+    attr_reader :list, :list_settings
+
+    #
+    # Click the button, as a person would.
+    #
+    def click
+      @owner.open_list
+    end
+
+    #
+    # Is its list open?
+    #
+    def list_open?
+      return !@list.nil?
+    end
+
+    #
+    # Open the list. Another one open in the same window is cancelled.
+    #
+    def open_list( list, title:, window: )
+      @window_view.list_opening( self )
+      @list = list
+      @list_settings = { title: title, window: window }
+    end
+
+    #
+    # Close the list, changing nothing.
+    #
+    def cancel_list( closing: false )
+      @list = nil
+      @window_view.list_closed( self )
+    end
+
+    #
+    # Type in the list's search box, as a person would.
+    #
+    def search( text )
+      @list.search( text )
+    end
+
+    #
+    # Press Enter in the list, as a person would: on the highlighted row.
+    #
+    def press_enter
+      finish( @list.finished ) if @list.choose
+    end
+
+    #
+    # Click the list's Clear, as a person would.
+    #
+    def click_clear
+      finish( [] ) if @list.clear
+    end
+
+    #
+    # Click the list's OK, as a person would.
+    #
+    def click_ok
+      finish( @list.finished )
+    end
+
+    #
+    # Click the list's Cancel, as a person would.
+    #
+    def click_cancel
+      finish( nil )
+    end
+
+
+    private
+
+    #
+    # A person is done with the list.
+    #
+    def finish( values )
+      cancel_list
+      @owner.view_finished( values )
+    end
+
+  end
+
+  #
   # A fake window. The window's own root holds its controls.
   #
   class FakeWindowView
@@ -323,6 +411,40 @@ module DesktopBackend
     end
 
     #
+    # Add a picker to the parent, for its owner ([picker]).
+    #
+    def add_picker( parent, settings, owner )
+      return add( parent, FakePickerView.new( :picker, self, settings, owner ) )
+    end
+
+    #
+    # A picker's list is opening: another one still open in this window
+    # is cancelled.
+    #
+    def list_opening( picker )
+      cancel_list
+      @open_list = picker
+    end
+
+    #
+    # A picker's list has closed.
+    #
+    def list_closed( picker )
+      @open_list = nil if @open_list.equal?( picker )
+    end
+
+    #
+    # Cancel the picker's list that's open. True if there was one.
+    # closing: this window is going too.
+    #
+    def cancel_list( closing: false )
+      return false unless @open_list
+
+      @open_list.cancel_list( closing: closing )
+      return true
+    end
+
+    #
     # Move the focus to a control: it leaves the one that had it first.
     #
     def move_focus( control )
@@ -366,6 +488,7 @@ module DesktopBackend
       return unless @open
 
       @owner.view_closing
+      cancel_list( closing: true )
       @open = false
       @owner.view_closed
     end

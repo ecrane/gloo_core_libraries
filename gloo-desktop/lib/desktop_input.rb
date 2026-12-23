@@ -2,7 +2,7 @@
 # Copyright:: Copyright (c) 2026 Eric Crane.  All rights reserved.
 #
 # What every control for entering data shares ([field], [checkbox],
-# [choice], [date_picker]). Included in the control's class, along with
+# [choice], [date_picker], [picker]). Included in the control's class, along with
 # DesktopControl, DesktopScript and DesktopErrors.
 #
 # The value: what a person enters goes into the control's value at
@@ -187,6 +187,17 @@ module DesktopInput
     @focused = false
     finish_entry
     run_desktop_script ON_LOSE_FOCUS
+  end
+
+  #
+  # Click the default button of the control's window, as Enter does.
+  # Nothing if there isn't one, or it couldn't be clicked.
+  #
+  def click_default_button
+    button = own_window&.default_button
+    return unless button&.shown? && button.enabled? && button.panels_enabled?
+
+    button.view.click
   end
 
 

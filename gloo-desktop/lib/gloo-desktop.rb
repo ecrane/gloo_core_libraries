@@ -19,10 +19,13 @@ require 'desktop_image'
 require 'desktop_link'
 require 'desktop_table_view'
 require 'desktop_input'
+require 'desktop_options'
 require 'desktop_field'
 require 'desktop_checkbox'
 require 'desktop_choice'
 require 'desktop_date_picker'
+require 'desktop_pick_list'
+require 'desktop_picker'
 require 'desktop_shortcut'
 require 'desktop_menu_part'
 require 'desktop_menu_bar'
@@ -59,6 +62,7 @@ class DesktopInit < Gloo::Plugin::Base
     callback.register_obj( DesktopCheckbox )
     callback.register_obj( DesktopChoice )
     callback.register_obj( DesktopDatePicker )
+    callback.register_obj( DesktopPicker )
     callback.register_obj( DesktopMenuBar )
     callback.register_obj( DesktopMenu )
     callback.register_obj( DesktopMenuItem )

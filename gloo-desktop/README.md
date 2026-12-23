@@ -56,6 +56,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 - `checkbox` (shortcut `chk`) — a box to tick, with its `caption` beside it (or its name, made readable). Ticked, `value` is true. `on_change`; `click` and `focus` do what a person would
 - `choice` — a drop-down for a short list: `options`, each child's name shown and its value stored (or an alias to such a container, or to an array); `value` is the one picked. `on_change`; `pick` and `focus` do what a person would
 - `date_picker` (shortcut `datep`) — a date to type or pick from a calendar, with a checkbox in front for no date (`allow_blank`, on unless it's false; then a blank value is set to today). `on_change`; `pick` and `focus` do what a person would
+- `picker` — picks one or several (`multiple`) from a long list: a box showing what's picked, and a button that opens the list with a search box. `options` as for a choice. `on_change`; `pick`, `open` and `focus` do what a person would
 - `table_view` (shortcut `tblv`) — rows of data in columns, with an optional search box; click a heading to sort, double-click or Enter to open a row (`on_open`). `selected` follows the selected row, `on_select` runs when it changes, and `shown_count` is how many rows show. `reload`, `sort`, `open`
 
 - `menu_bar` — the app's menu bar, on the desktop: the app's own menus, plus About, Quit, Close, Edit and Window, each switched off with an `include_…` setting
@@ -178,6 +179,18 @@ medium [choice] :
 ```
 
 A value that isn't one of the options shows as nothing picked, with a warning, and stays as it is until a person picks.
+
+For a long list, use a picker. Its list opens in a sheet attached to the window (or, with `window : true`, in a window of its own), with a search box. Type to narrow it, Down and Up to move, and Enter or a double-click to pick. With `multiple`, Enter ticks or unticks, OK or Cmd+Return finishes, and `value` is an array:
+
+```gloo
+author [picker] :
+  multiple [bool] : true
+  value [array] :
+  options [alias] : authors.names
+  separator [string] : ' - '
+```
+
+The box shows several with a comma between, or the `separator` (in quotes, so it can have spaces at its ends), or each on its own line with `one_per_line : true`. Esc or Cancel changes nothing. A value that isn't one of the options is still shown, with a warning, until a person removes it.
 
 With `layout : form`, a panel lines its controls up in two columns, each input control labelled with its name made readable, or its `caption`. Anything else (a button, a panel of buttons) sits in the right column, with a label only if it has a `caption`:
 

@@ -1,0 +1,97 @@
+#
+# picker tests
+# In Test mode the desktop uses the fake backend: no screen. pick acts
+# as a person would.
+#
+load lib desktop
+
+tests [can] :
+  pickers [can] :
+
+    # The list every test picks from.
+    names [array] :
+      Ann
+      Bob
+      King, Jr.
+
+    pick_one [test] :
+      description [string] : picking stores the option's value and runs on_change
+      changes [int] : 0
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            book [picker] :
+              value [string] : Ann
+              options [alias] : tests.pickers.names
+              on_change [script] :
+                put tests.pickers.pick_one.changes + 1 into tests.pickers.pick_one.changes
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.book to pick 'King, Jr.'
+        eval ^.w.content.elements.book.value = 'King, Jr.'
+        assert "expected the option's value to be stored"
+        eval ^.changes = 1
+        assert "expected on_change to run once"
+        tell ^.d to stop
+
+    pick_several [test] :
+      description [string] : with multiple, an array holds what's picked, in order
+      authors [array] :
+        Ann
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            author [picker] :
+              multiple [bool] : true
+              value [alias] : tests.pickers.pick_several.authors
+              options [alias] : tests.pickers.names
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.author to pick 'King, Jr.' 'Bob'
+        check ^.authors for count
+        eval it = 2
+        assert "expected two to be stored"
+        eval ^.authors.0 = 'King, Jr.'
+        assert "expected the first picked to be first"
+        tell ^.d to stop
+
+    pick_nothing [test] :
+      description [string] : picking a blank clears what was picked
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            book [picker] :
+              value [string] : Ann
+              options [alias] : tests.pickers.names
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w.content.elements.book to pick ''
+        check ^.w.content.elements.book.value for blank?
+        assert "expected nothing to be picked"
+        tell ^.d to stop
+
+    pick_not_an_option [test] :
+      description [string] : picking what isn't an option is an error, it is false, and nothing changes
+      expect_errors [bool] : true
+      d [desktop] :
+      w [window] :
+        content [panel] :
+          elements [can] :
+            book [picker] :
+              value [string] : Ann
+              options [alias] : tests.pickers.names
+      on_test [script] :
+        tell ^.d to start
+        tell ^.w to open
+        eval true
+        tell ^.w.content.elements.book to pick 'Zoe'
+        refute "expected it to be false"
+        eval ^.w.content.elements.book.value = 'Ann'
+        assert "expected the value to stay"
+        tell ^.d to stop

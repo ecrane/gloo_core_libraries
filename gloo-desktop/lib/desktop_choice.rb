@@ -19,10 +19,10 @@ class DesktopChoice < Gloo::Core::Obj
   include DesktopControl
   include DesktopErrors
   include DesktopInput
+  include DesktopOptions
 
   KEYWORD = 'choice'.freeze
   KEYWORD_SHORT = 'choice'.freeze
-  OPTIONS = 'options'.freeze
 
   # The settings followed while the window is open.
   FOLLOWED = [ VALUE, ENABLED, OPTIONS ].freeze
@@ -42,31 +42,6 @@ class DesktopChoice < Gloo::Core::Obj
   #
   def self.short_typename
     return KEYWORD_SHORT
-  end
-
-
-  # ---------------------------------------------------------------------
-  #    The options
-  # ---------------------------------------------------------------------
-
-  #
-  # The options, in order: [ text shown, value stored ] for each. None if
-  # options is missing or isn't found.
-  #
-  def option_list
-    list = find_child( OPTIONS ) ? find_child_resolve_alias( OPTIONS ) : nil
-    return [] unless list
-    # An array's items have no names of their own.
-    return list.children.map { |o| [ o.value.to_s, o.value.to_s ] } if list.is_a?( Gloo::Objs::Array )
-
-    return list.children.map { |o| [ o.name.tr( '_', ' ' ), o.value.to_s ] }
-  end
-
-  #
-  # The position of the option with the value, or nil.
-  #
-  def option_index( value )
-    return option_list.index { |_text, stored| stored == value }
   end
 
 

@@ -937,9 +937,9 @@ module DesktopBackend
       @klass ||= Class.new( ::Wx::ListCtrl ) do
         attr_accessor :rows
 
-        # Make the list in the parent wx window.
-        def initialize( parent )
-          super( parent, style: ::Wx::LC_REPORT | ::Wx::LC_VIRTUAL | ::Wx::LC_SINGLE_SEL )
+        # Make the list in the parent wx window, with any extra style.
+        def initialize( parent, style = 0 )
+          super( parent, style: ::Wx::LC_REPORT | ::Wx::LC_VIRTUAL | ::Wx::LC_SINGLE_SEL | style )
           @rows = []
           enable_alternate_row_colours( true )
         end
@@ -1265,6 +1265,40 @@ module DesktopBackend
     end
 
     #
+    # Add a picker to the parent, for its owner ([picker]).
+    #
+    def add_picker( parent, settings, owner )
+      return WxPickerView.new( self, parent, settings, owner )
+    end
+
+    #
+    # A picker's list is opening: another one still open in this window
+    # is cancelled.
+    #
+    def list_opening( picker )
+      cancel_list
+      @open_list = picker
+    end
+
+    #
+    # A picker's list has closed.
+    #
+    def list_closed( picker )
+      @open_list = nil if @open_list.equal?( picker )
+    end
+
+    #
+    # Cancel the picker's list that's open. True if there was one.
+    # closing: this window is going too.
+    #
+    def cancel_list( closing: false )
+      return false unless @open_list
+
+      @open_list.cancel_list( closing: closing )
+      return true
+    end
+
+    #
     # How many screen pixels to a point: 2 on a Retina screen.
     #
     def scale
@@ -1376,6 +1410,7 @@ module DesktopBackend
       return unless @frame
 
       @backend.run_gloo { @owner.view_closing }
+      cancel_list( closing: true )
       frame = @frame
       @frame = nil
       @backend.window_gone( self )

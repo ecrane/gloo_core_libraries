@@ -166,7 +166,8 @@ module DesktopBackend
       case command
       when MINIMIZE then frame.iconize( true )
       when ZOOM then frame.maximize( !frame.is_maximized )
-      when CLOSE then view.close
+      # With a picker's list open, Close closes that, not the window.
+      when CLOSE then view.cancel_list || view.close
       end
     end
 

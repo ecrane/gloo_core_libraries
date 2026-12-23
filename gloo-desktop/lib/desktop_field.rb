@@ -165,20 +165,6 @@ class DesktopField < Gloo::Core::Obj
   end
 
 
-  private
-
-  #
-  # Click the default button of the field's window, as Enter does.
-  # Nothing if there isn't one, or it couldn't be clicked.
-  #
-  def click_default_button
-    button = own_window&.default_button
-    return unless button&.shown? && button.enabled? && button.panels_enabled?
-
-    button.view.click
-  end
-
-
   # ---------------------------------------------------------------------
   #    Object Documentation
   # ---------------------------------------------------------------------

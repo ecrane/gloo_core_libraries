@@ -35,7 +35,10 @@ Gem::Specification.new do |spec|
     "lib/desktop_checkbox.rb",
     "lib/desktop_choice.rb",
     "lib/desktop_date_picker.rb",
+    "lib/desktop_pick_list.rb",
+    "lib/desktop_picker.rb",
     "lib/desktop_input.rb",
+    "lib/desktop_options.rb",
     "lib/desktop_control.rb",
     "lib/desktop_style.rb",
     "lib/desktop_bindings.rb",
@@ -51,6 +54,7 @@ Gem::Specification.new do |spec|
     "lib/desktop_backend.rb",
     "lib/desktop_backend/wx_backend.rb",
     "lib/desktop_backend/wx_views.rb",
+    "lib/desktop_backend/wx_picker.rb",
     "lib/desktop_backend/wx_menus.rb",
     "lib/desktop_backend/fake_backend.rb",
     "lib/desktop_backend/fake_views.rb"

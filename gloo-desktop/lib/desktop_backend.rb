@@ -63,6 +63,15 @@
 #                    it was told to make (settings[:selected]): wx
 #                    fires its event for those too, so its view must
 #                    ignore it.
+#   add_picker( parent, settings, owner )
+#                    A [picker]'s box and button. It calls owner.open_list
+#                    when a person wants the list. Its view answers
+#                    open_list( list, title:, window: ) (list: a
+#                    DesktopPickList; window: not as a sheet), which
+#                    returns at once; list_open?; and cancel_list. When a
+#                    person is done it calls view_finished( values ), nil
+#                    for cancelled. The window can't be used meanwhile;
+#                    closing it cancels the list.
 #   update( title: ) The window's title changed.
 #   show             Show it. The owner hears view_shown once it's on
 #                    screen.
@@ -75,6 +84,7 @@
 
 require 'desktop_backend/wx_backend'
 require 'desktop_backend/wx_views'
+require 'desktop_backend/wx_picker'
 require 'desktop_backend/wx_menus'
 require 'desktop_backend/fake_backend'
 require 'desktop_backend/fake_views'
