@@ -65,7 +65,7 @@ Gem::Specification.new do |spec|
 
   # gloo 7.5: app objects and the running app, the clock and its
   # turns, value changes, one presenter per app.
-  spec.add_dependency 'gloo', '>= 7.6'
+  spec.add_dependency 'gloo', '>= 7.7'
   # The toolkit. Only the wx backend loads it, when the desktop starts.
   spec.add_dependency 'wxruby3', '>= 2.0'
 
