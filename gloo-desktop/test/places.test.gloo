@@ -1,0 +1,56 @@
+#
+# Windows open where they were left
+# In Test mode the positions are kept in gloo's tmp folder, so the
+# tests write that file, then see what the desktop makes of it.
+#
+load lib desktop
+
+tests [can] :
+  places [can] :
+
+    remembered [test] :
+      description [string] : a window left off the screen is pulled back, and remembered there
+      d [desktop] :
+        code [string] : gloo_desktop_places_test
+      w [window] :
+      f [file] :
+      saved [text] : BEGIN
+tests [can] :
+  places [can] :
+    remembered [can] :
+      w [can] :
+        x [int] : 90001
+        y [int] : 100
+        width [int] : 512
+        height [int] : 256
+END
+      now [text] :
+      on_test [script] :
+        put $.gloo_tmp + '/gloo_desktop_places_test.windows.gloo' into ^.f
+        tell ^.f to write ^.saved
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w to close
+        tell ^.d to stop
+        tell ^.f to read ^.now
+        tell ^.f to delete
+        check ^.now for substring? 'width [int] : 512'
+        assert "expected its size to be kept"
+        check ^.now for substring? '90001'
+        refute "expected it to be moved onto the screen"
+
+    not_remembered [test] :
+      description [string] : remember_position false keeps nothing
+      d [desktop] :
+        code [string] : gloo_desktop_not_remembered_test
+      w [window] :
+        remember_position [bool] : false
+      f [file] :
+      on_test [script] :
+        put $.gloo_tmp + '/gloo_desktop_not_remembered_test.windows.gloo' into ^.f
+        tell ^.d to start
+        tell ^.w to open
+        tell ^.w to close
+        tell ^.d to stop
+        check ^.f for exists?
+        refute "expected no file"

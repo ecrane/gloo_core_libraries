@@ -93,7 +93,28 @@ module DesktopBackend
     # Make a window (not shown yet) for its owner, the [window] object.
     #
     def open_window( owner, **settings )
+      settings[ :position ] ||= centred( settings )
       return FakeWindowView.new( owner, settings )
+    end
+
+    # The screens, the main one first. A test can plug in others.
+    attr_writer :displays
+
+    #
+    # The part of each screen windows can use: one, unless a test says.
+    #
+    def displays
+      return @displays ||= [ { x: 0, y: 25, width: 1440, height: 875 } ]
+    end
+
+    #
+    # Where a window of this size is when it's centred on the main
+    # screen.
+    #
+    def centred( settings )
+      main = displays.first
+      return [ main[ :x ] + ( ( main[ :width ] - settings[ :width ] ) / 2 ),
+               main[ :y ] + ( ( main[ :height ] - settings[ :height ] ) / 2 ) ]
     end
 
     #

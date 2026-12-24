@@ -27,6 +27,7 @@ class DesktopWindow < Gloo::Core::Obj
   WIDTH = 'width'.freeze
   HEIGHT = 'height'.freeze
   RESIZABLE = 'resizable'.freeze
+  REMEMBER_POSITION = 'remember_position'.freeze
   CONTENT = 'content'.freeze
   ON_OPEN = 'on_open'.freeze
   ON_SHOWN = 'on_shown'.freeze
@@ -135,6 +136,14 @@ class DesktopWindow < Gloo::Core::Obj
     return find_child_value( RESIZABLE ) != false
   end
 
+  #
+  # Does the window open where it was left? Yes, unless
+  # remember_position is false.
+  #
+  def remember_position?
+    return find_child_value( REMEMBER_POSITION ) != false
+  end
+
 
   # ---------------------------------------------------------------------
   #    Children
@@ -157,6 +166,7 @@ class DesktopWindow < Gloo::Core::Obj
     fac.create_int WIDTH, DEFAULT_WIDTH, self
     fac.create_int HEIGHT, DEFAULT_HEIGHT, self
     fac.create_bool RESIZABLE, true, self
+    fac.create_bool REMEMBER_POSITION, true, self
     content = fac.create_new( CONTENT, '', DesktopPanel, self )
     content.add_default_children
   end
@@ -244,11 +254,13 @@ class DesktopWindow < Gloo::Core::Obj
 
   #
   # Called by the view as the window closes, while it's still there:
-  # what was being typed is finished, and on_closing runs.
+  # what was being typed is finished, on_closing runs, and where the
+  # window is, is remembered.
   #
   def view_closing
     finish_entries
     run_desktop_script ON_CLOSING
+    remember_place
   end
 
   #
@@ -280,15 +292,36 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
   #
+  # Where the window goes: its size, and its position (x and y), nil to
+  # centre it. That's where it was left, if it's remembered; one that
+  # can't be resized always has the size it asks for.
+  #
+  def placement( desktop )
+    size = { width: size_value( WIDTH, DEFAULT_WIDTH ), height: size_value( HEIGHT, DEFAULT_HEIGHT ) }
+    place = desktop.places.find( pn, desktop.backend.displays ) if remember_position?
+    return size.merge( position: nil ) unless place
+
+    size = place.slice( :width, :height ) if resizable?
+    return size.merge( position: [ place[ :x ], place[ :y ] ] )
+  end
+
+  #
+  # Remember where the window is, for the next time it opens. Not while
+  # it fills the screen (the view gives no place): it keeps the last one.
+  #
+  def remember_place
+    return unless remember_position? && open?
+
+    place = @view.place
+    @desktop&.places&.remember( pn, place ) if place
+  end
+
+  #
   # Make the window's view and its controls, from content.
   #
   def build( desktop )
     @desktop = desktop
-    @view = desktop.backend.open_window( self,
-                                         title: title_value,
-                                         width: size_value( WIDTH, DEFAULT_WIDTH ),
-                                         height: size_value( HEIGHT, DEFAULT_HEIGHT ),
-                                         resizable: resizable? )
+    @view = desktop.backend.open_window( self, title: title_value, resizable: resizable?, **placement( desktop ) )
     @controls = []
     content = find_child( CONTENT )
     return unless content
@@ -318,6 +351,7 @@ class DesktopWindow < Gloo::Core::Obj
         "{width} (integer) — the width in pixels. Missing or 0 means #{DEFAULT_WIDTH}.",
         "{height} (integer) — the height in pixels. Missing or 0 means #{DEFAULT_HEIGHT}.",
         '{resizable} (boolean) — can it be resized? Missing means true.',
+        '{remember_position} (boolean) — does it open where it was left, with the size it had? Missing means true. False always opens it centred, with its width and height.',
         '{content} (panel) — the window\'s controls.',
         '{on_open} (script) — run before the window appears: fill it in, so it shows up complete. Only when it really opens, not when an open window is brought to the front.',
         '{on_shown} (script) — run once the window is on screen: start something slow.',
@@ -335,6 +369,11 @@ class DesktopWindow < Gloo::Core::Obj
       :notes => 'on_closing and on_closed run for every way a window closes: its close button, close, and the desktop stopping. ' \
                 'When the last window closes, the desktop\'s on_last_window runs (not when the desktop is stopping). ' \
                 'While the window is open, a change to its title shows at once; width, height and resizable are read when it opens. ' \
+                'The first time, a window opens centred. After that it opens with the position and size it had when it last closed ' \
+                '(quitting closes every window), rather than its width and height; one that can\'t be resized has just its position remembered. ' \
+                'If that\'s no longer on a screen, it is moved onto one. ' \
+                'Positions are kept by the window\'s path in {code}.windows.gloo, in gloo\'s config folder; delete the file to forget them. ' \
+                'In Test mode the file is in gloo\'s tmp folder instead. ' \
                 'The title, and any setting a control follows (a label\'s text, a button\'s enabled, visible), can be an alias to another object: ' \
                 'it shows that object\'s value and follows it while the window is open. One whose object is not found shows blank, with a warning.',
       :examples => <<~EXAMPLES.strip

@@ -142,11 +142,24 @@ module DesktopBackend
     #
     # Make a window (not shown yet) for its owner, the [window] object.
     #
-    def open_window( owner, title:, width:, height:, resizable: )
-      view = WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable )
+    def open_window( owner, title:, width:, height:, resizable:, position: nil )
+      view = WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable, position: position )
       window_views << view
       menus.attach( view.frame )
       return view
+    end
+
+    #
+    # The part of each screen windows can use (not the menu bar or the
+    # Dock), the main one first.
+    #
+    def displays
+      all = Array.new( ::Wx::Display.get_count ) { |i| ::Wx::Display.new( i ) }
+      main, others = all.partition( &:is_primary )
+      return ( main + others ).map do |display|
+        area = display.get_client_area
+        { x: area.x, y: area.y, width: area.width, height: area.height }
+      end
     end
 
     #

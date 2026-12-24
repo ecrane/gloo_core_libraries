@@ -46,7 +46,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 ## Objects
 
 - `desktop` — the desktop app: started, it's the running app and runs the desktop loop
-- `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`
+- `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`. It opens where it was left (see Window Positions)
 - `panel` — a panel of controls, laid out vertically, horizontally or as a `form` (labels on the left), with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
 - `label` — text in a window, optionally wrapped
 - `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `default : true`, Enter clicks it. With `look : link` it looks like a link but still runs `on_click`
@@ -209,6 +209,17 @@ details [panel] :
       label [string] : Save
       default [bool] : true
 ```
+
+## Window Positions
+
+A window opens centred the first time. After that it opens with the position and size it had when it last closed; quitting closes every window, so that counts too. There's nothing to set up, but the app needs a `code` (or the name of its folder is used).
+
+- `remember_position : false` on a window always opens it centred, with its `width` and `height`.
+- A window with `resizable : false` has its position remembered, not its size.
+- A window left on a screen that's gone is moved onto one that's there. One left partly off the edge stays there, as long as its title bar can be reached.
+- A window closed while it fills the screen keeps the place it had before.
+
+They're kept in `{code}.windows.gloo` in gloo's config folder (`~/gloo/config`), by the window's path, so a renamed window starts centred again. Delete the file (with the app closed) to forget them, for example to see a changed `width` or `height`. The file is for one machine, so if you keep `~/gloo` in git, ignore `config/*.windows.gloo`. In Test mode it goes in gloo's tmp folder, so tests don't change where your windows were.
 
 ## Requirements
 

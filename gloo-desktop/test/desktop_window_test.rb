@@ -135,7 +135,7 @@ class DesktopWindowTest < BaseEngineTest
   def test_open_shows_the_settings
     start_app
     run_cmd 'tell hello to open'
-    assert_equal( { title: 'Hello', width: 300, height: 150, resizable: true }, view.settings )
+    assert_equal( { title: 'Hello', width: 300, height: 150, resizable: true, position: [ 570, 387 ] }, view.settings )
   end
 
   def test_open_builds_the_controls

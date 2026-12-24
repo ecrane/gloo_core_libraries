@@ -114,6 +114,13 @@ class DesktopApp < Gloo::Core::Obj
   end
 
   #
+  # Where the app's windows were left (DesktopPlaces).
+  #
+  def places
+    return @places ||= DesktopPlaces.new( @engine, app_code )
+  end
+
+  #
   # The window in front, or nil.
   #
   def front_window
@@ -226,6 +233,8 @@ class DesktopApp < Gloo::Core::Obj
     @windows = []
     @live = nil
     @bindings = nil
+    @places = nil
+    places
     @stopping = false
     point_front_window_at nil
     run_desktop_script ON_START
@@ -481,7 +490,7 @@ class DesktopApp < Gloo::Core::Obj
       :description => 'A desktop app. Started, it becomes the running app and runs the desktop loop, with gloo inside it, until it is stopped. ' \
                       'Its windows are [window] objects; first_window opens when it starts.',
       :children => [
-        '{code} (string) — the app\'s code, for its log files and settings. Blank means the name of the app\'s folder.',
+        '{code} (string) — the app\'s code, for its log files, settings and window positions. Blank means the name of the app\'s folder.',
         '{name} (string) — the app\'s name, for display. Blank means the code.',
         '{on_start} (script) — run inside the loop as it starts.',
         '{first_window} (alias) — a window to open when the desktop starts, after on_start.',

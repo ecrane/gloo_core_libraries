@@ -1157,9 +1157,10 @@ module DesktopBackend
     # Make the window (not shown yet) for its owner (the [window]
     # object), with its settings.
     #
-    def initialize( backend, owner, title:, width:, height:, resizable: )
+    def initialize( backend, owner, title:, width:, height:, resizable:, position: nil )
       @backend = backend
       @owner = owner
+      @position = position
       @frame = ::Wx::Frame.new( nil, title: title, size: [ width, height ], style: frame_style( resizable ) )
       @panels = []
       @labels = []
@@ -1325,15 +1326,26 @@ module DesktopBackend
     end
 
     #
-    # Show the window, centred. The owner hears it's shown once it's on
+    # Show the window, at its position or centred. The owner hears it's shown once it's on
     # screen: after wx has drawn it.
     #
     def show
       relayout
-      @frame.centre
+      @position ? @frame.move( @position ) : @frame.centre
       @frame.show
       @backend.window_activated( self )
       ::Wx.get_app.call_after { @backend.run_gloo { @owner.view_shown } if open? }
+    end
+
+    #
+    # Where the window is, or nil while it fills the screen.
+    #
+    def place
+      return nil if @frame.nil? || @frame.is_full_screen
+
+      at = @frame.get_position
+      size = @frame.get_size
+      return { x: at.x, y: at.y, width: size.width, height: size.height }
     end
 
     #

@@ -24,6 +24,7 @@ Gem::Specification.new do |spec|
     "README.md",
     "lib/gloo-desktop.rb",
     "lib/desktop_app.rb",
+    "lib/desktop_places.rb",
     "lib/desktop_window.rb",
     "lib/desktop_panel.rb",
     "lib/desktop_label.rb",

@@ -26,9 +26,12 @@
 #   stop_loop        End the loop: app.loop_ending runs inside it first
 #                    (the app closes its windows), then it ends. Safe to
 #                    call twice, and after the loop has ended.
-#   open_window( owner, title:, width:, height:, resizable: )
+#   open_window( owner, title:, width:, height:, resizable:, position: )
 #                    A window view for the owner ([window]), not shown
-#                    yet, with the menus.
+#                    yet, with the menus. position is its x and y, or
+#                    nil to centre it.
+#   displays         The part of each screen windows can use, the main
+#                    one first: hashes of x, y, width and height.
 #   set_menus( spec ) Use these menus (DesktopMenuBar#menu_spec, plus
 #                    app_name) from now on. A chosen item calls the
 #                    app's menu_chosen( item ); About, about_chosen;
@@ -80,6 +83,9 @@
 #   close            Close it, as its close button does. The owner hears
 #                    view_closing (still there), then view_closed (gone).
 #   open?            Is it open?
+#   place            Where it is, while it's open: a hash of x, y, width
+#                    and height (DesktopPlaces). Minimized, where it
+#                    goes back to; filling the screen, nil.
 #
 
 require 'desktop_backend/wx_backend'

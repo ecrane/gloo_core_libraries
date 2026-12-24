@@ -315,7 +315,7 @@ module DesktopBackend
 
     #
     # Set up the window for its owner (the [window] object), with its
-    # settings (title, width, height, resizable).
+    # settings (title, width, height, resizable, position).
     #
     def initialize( owner, settings )
       @owner = owner
@@ -463,6 +463,30 @@ module DesktopBackend
       @shown = true
       @owner.view_activated
       @owner.view_shown
+    end
+
+    #
+    # Where the window is, or nil while it fills the screen.
+    #
+    def place
+      return nil if @full_screen
+
+      x, y = @settings[ :position ]
+      return { x: x, y: y, width: @settings[ :width ], height: @settings[ :height ] }
+    end
+
+    #
+    # Move and resize the window, as a person would (for tests).
+    #
+    def move_to( x, y, width = @settings[ :width ], height = @settings[ :height ] )
+      @settings = @settings.merge( position: [ x, y ], width: width, height: height )
+    end
+
+    #
+    # Make the window fill the screen, as a person would (for tests).
+    #
+    def fill_screen
+      @full_screen = true
     end
 
     #
