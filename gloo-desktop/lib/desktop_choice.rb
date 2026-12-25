@@ -26,6 +26,7 @@ class DesktopChoice < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ VALUE, ENABLED, OPTIONS ].freeze
+  BOUND = VALUE
 
   NOT_AN_OPTION_WARN = "%s: '%s' is not one of its options, so nothing is shown as picked.".freeze
   CANNOT_PICK_ERR = "Could not pick '%s' in %s: it is not one of its options.".freeze

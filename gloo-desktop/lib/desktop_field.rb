@@ -25,6 +25,7 @@ class DesktopField < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ VALUE, ENABLED ].freeze
+  BOUND = VALUE
 
   MULTILINE_SUBMIT_WARN = '%s: on_submit is not used in a multiline field, where Enter is a new line.'.freeze
 

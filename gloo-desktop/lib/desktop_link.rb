@@ -25,6 +25,7 @@ class DesktopLink < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ TEXT, URL, DesktopStyle::STYLE ].freeze
+  BOUND = URL
 
   NOT_OPEN_ERR = "Could not click %s: its window isn't open.".freeze
   NO_URL_ERR = 'Could not open %s: it has no url.'.freeze

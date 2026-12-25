@@ -39,6 +39,7 @@ class DesktopPicker < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ VALUE, ENABLED, OPTIONS, SEPARATOR ].freeze
+  BOUND = VALUE
 
   NOT_AN_OPTION_WARN = "%s: '%s' is not one of its options.".freeze
   NEEDS_ARRAY_WARN = '%s: multiple needs an array for its value; only one can be picked.'.freeze

@@ -30,6 +30,7 @@ class DesktopDatePicker < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ VALUE, ENABLED ].freeze
+  BOUND = VALUE
 
   NOT_A_DATE_WARN = "%s: '%s' is not a date, so no date is shown.".freeze
   CANNOT_PICK_ERR = "Could not pick '%s' in %s: it is not a date.".freeze

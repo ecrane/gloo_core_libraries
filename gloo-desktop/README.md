@@ -47,6 +47,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 
 - `desktop` — the desktop app: started, it's the running app and runs the desktop loop
 - `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`. It opens where it was left (see Window Positions)
+- `document` (shortcut `doc`) — data and the window that shows it. `open` makes a copy for its `params` (or brings the one already open to the front), runs `on_read` to fill its `data`, and opens its window; `close` closes it (see Documents)
 - `panel` — a panel of controls, laid out vertically, horizontally or as a `form` (labels on the left), with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
 - `label` — text in a window, optionally wrapped
 - `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `default : true`, Enter clicks it. With `look : link` it looks like a link but still runs `on_click`
@@ -210,6 +211,43 @@ details [panel] :
       default [bool] : true
 ```
 
+---
+## Documents
+
+A `[document]` is for something an app opens several of: books, quotes, contacts. Declare it once; each `open` makes its own copy, with its own data and window.
+
+```gloo
+books [can] :
+  book [document] :
+    params [can] :
+      path [string] :
+    data [can] :
+      title [string] :
+      favorite [bool] :
+    on_read [script] :
+      # Fill ^.data from the file at ^.params.path.
+    window [window] :
+      title [string] : Book
+      bind_title [string] : title
+      content [panel] :
+        layout [string] : form
+        elements [can] :
+          title [field] :
+            bind [string] : title
+          favorite [checkbox] :
+            bind [string] : favorite
+```
+
+`tell books.book to open 'emma.md'` opens it. The same path again brings that window to the front; another path opens another window. When a window closes, its copy goes.
+
+- **Binding by name.** `bind : title` on a control shows, and changes, that document's own `data.title`. An input binds its `value`, a table its `data` (a container of rows), a label its `text`, an image its `path`, a link its `url`. It takes the place of any the control has. The window's `bind_title` does the same for its title; while that's blank, `title` is shown.
+- **In a document's scripts**, `^[document]` is the open one: `tell ^[document] to close`. A full path (`books.book`) is the document as declared, which is what to open.
+- **If `on_read` has an error**, the window doesn't open: a message box says why, and `it` is false. A warning doesn't stop it.
+- **Where windows open.** The first is centred, and each new one is a little down and right of the last. They all have the size the last one closed had.
+
+Changes made in the window aren't saved yet: closing it drops them.
+
+---
 ## Window Positions
 
 A window opens centred the first time. After that it opens with the position and size it had when it last closed; quitting closes every window, so that counts too. There's nothing to set up, but the app needs a `code` (or the name of its folder is used).

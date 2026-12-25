@@ -161,6 +161,16 @@ class DesktopPanel < Gloo::Core::Obj
   end
 
   #
+  # Bind each control in the panel, and in the panels inside it, to its
+  # document's data (DesktopBinding).
+  #
+  def bind_to_data
+    super
+    elements = find_child( ELEMENTS )
+    elements&.children&.each { |control| control.bind_to_data if control.respond_to?( :bind_to_data ) }
+  end
+
+  #
   # As the window starts to open, before any view is built: prepare each
   # control in the panel, and in the panels inside it.
   #

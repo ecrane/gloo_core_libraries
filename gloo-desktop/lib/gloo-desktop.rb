@@ -7,12 +7,14 @@ require 'desktop_backend'
 require 'desktop_prompt'
 require 'desktop_script'
 require 'desktop_errors'
+require 'desktop_binding'
 require 'desktop_control'
 require 'desktop_style'
 require 'desktop_bindings'
 require 'desktop_places'
 require 'desktop_app'
 require 'desktop_window'
+require 'desktop_document'
 require 'desktop_panel'
 require 'desktop_label'
 require 'desktop_button'
@@ -53,6 +55,7 @@ class DesktopInit < Gloo::Plugin::Base
   def register( callback )
     callback.register_obj( DesktopApp )
     callback.register_obj( DesktopWindow )
+    callback.register_obj( DesktopDocument )
     callback.register_obj( DesktopPanel )
     callback.register_obj( DesktopLabel )
     callback.register_obj( DesktopButton )

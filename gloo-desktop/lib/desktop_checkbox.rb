@@ -17,6 +17,7 @@ class DesktopCheckbox < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ VALUE, ENABLED ].freeze
+  BOUND = VALUE
 
   #
   # The name of the object type.

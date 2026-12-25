@@ -1,0 +1,79 @@
+#
+# document tests
+# In Test mode the desktop uses the fake backend: no screen.
+#
+load lib desktop
+
+tests [can] :
+  documents [can] :
+
+    # The document every test opens. on_read makes its data from the
+    # path; 'bad' has an error.
+    book [document] :
+      params [can] :
+        path [string] :
+      data [can] :
+        title [string] :
+      on_read [script] :
+        if ^.params.path = 'bad' then put 1 into no.such.thing
+        put 'About ' + ^.params.path into ^.data.title
+      window [window] :
+        bind_title [string] : title
+        content [panel] :
+          elements [can] :
+            title [field] :
+              bind [string] : title
+
+    open_two [test] :
+      description [string] : each open document has its own data, and the definition keeps its own
+      d [desktop] :
+      note [document] :
+        params [can] :
+          path [string] :
+        data [can] :
+          title [string] :
+        on_read [script] :
+          put 'About ' + ^.params.path into ^.data.title
+        window [window] :
+          content [panel] :
+            elements [can] :
+              title [field] :
+                bind [string] : title
+      on_test [script] :
+        tell ^.d to start
+        tell ^.note to open 'emma'
+        tell ^.note to open 'dune'
+        tell ^.note.instances.1.window.content.elements.title to type 'Emma'
+        eval ^.note.instances.1.data.title = 'Emma'
+        assert "expected what was typed in the first one's data"
+        eval ^.note.instances.2.data.title = 'About dune'
+        assert "expected the second one to keep its own"
+        eval ^.note.data.title = ''
+        assert "expected the definition's data to be blank"
+        tell ^.d to stop
+        exists? ^.note.instances
+        refute "expected the documents to go when their windows close"
+
+    open_twice [test] :
+      description [string] : opening the same one again doesn't make another
+      d [desktop] :
+      on_test [script] :
+        tell ^.d to start
+        tell tests.documents.book to open 'emma'
+        tell tests.documents.book to open 'emma'
+        check tests.documents.book.instances for count
+        eval it = 1
+        assert "expected one open document"
+        tell ^.d to stop
+
+    read_fails [test] :
+      description [string] : with an error in on_read, nothing opens and it is false
+      expect_errors [bool] : true
+      d [desktop] :
+      on_test [script] :
+        tell ^.d to start
+        tell tests.documents.book to open 'bad'
+        refute "expected it to be false"
+        exists? tests.documents.book.instances
+        refute "expected no open document"
+        tell ^.d to stop

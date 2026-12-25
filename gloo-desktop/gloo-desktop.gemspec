@@ -26,6 +26,8 @@ Gem::Specification.new do |spec|
     "lib/desktop_app.rb",
     "lib/desktop_places.rb",
     "lib/desktop_window.rb",
+    "lib/desktop_document.rb",
+    "lib/desktop_binding.rb",
     "lib/desktop_panel.rb",
     "lib/desktop_label.rb",
     "lib/desktop_button.rb",
@@ -65,7 +67,7 @@ Gem::Specification.new do |spec|
 
   # gloo 7.5: app objects and the running app, the clock and its
   # turns, value changes, one presenter per app.
-  spec.add_dependency 'gloo', '>= 7.7'
+  spec.add_dependency 'gloo', '>= 7.8'
   # The toolkit. Only the wx backend loads it, when the desktop starts.
   spec.add_dependency 'wxruby3', '>= 2.0'
 

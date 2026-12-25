@@ -214,6 +214,20 @@ module DesktopBackend
     end
 
     #
+    # Show a message box over the front window. Later, once gloo has
+    # finished what it's doing: the box waits for a person, and timers
+    # go on meanwhile.
+    #
+    def show_message( title, text )
+      ::Wx.get_app.call_after do
+        dialog = ::Wx::MessageDialog.new( @front_view&.frame, title, ::Wx::MESSAGE_BOX_CAPTION_STR, ::Wx::OK | ::Wx::ICON_WARNING )
+        dialog.set_extended_message( text )
+        dialog.show_modal
+        dialog.destroy
+      end
+    end
+
+    #
     # Open a web page in the browser. True if it opened.
     #
     def open_url( url )

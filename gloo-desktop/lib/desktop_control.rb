@@ -14,6 +14,9 @@
 #
 # Its view_settings include visible: (see visible?), and its messages
 # include hide and show (CONTROL_MESSAGES).
+# In a document's window, bind names the data it shows (DesktopBinding);
+# the class's BOUND is the setting that's bound.
+#
 # A control builds its view when its window opens and forgets it when
 # the window closes. While the window is open, a change to one of its
 # own followed settings (put into a label's text, an image's path)
@@ -22,6 +25,8 @@
 #
 
 module DesktopControl
+
+  include DesktopBinding
 
   STRETCH = 'stretch'.freeze
   ENABLED = 'enabled'.freeze

@@ -167,6 +167,20 @@ module DesktopBackend
     end
 
     #
+    # The message boxes shown: [ title, text ].
+    #
+    def messages
+      return @messages ||= []
+    end
+
+    #
+    # Show a message box: noted, with no screen.
+    #
+    def show_message( title, text )
+      messages << [ title, text ]
+    end
+
+    #
     # The web pages opened.
     #
     def opened_urls

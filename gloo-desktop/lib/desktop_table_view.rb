@@ -66,6 +66,7 @@ class DesktopTableView < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ DATA, SELECTED ].freeze
+  BOUND = DATA
 
   NOT_A_COLUMN_ERR = "Could not sort %s: '%s' is not one of its columns.".freeze
   CELLS_WARN = '%s: cells is not used on the desktop; shape the data when the rows are made.'.freeze

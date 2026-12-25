@@ -34,6 +34,7 @@ class DesktopImage < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ PATH, WIDTH, HEIGHT, FIT ].freeze
+  BOUND = PATH
 
   NOT_OPEN_ERR = "Could not click %s: its window isn't open.".freeze
   NO_FILE_WARN = 'Could not show %s: %s'.freeze

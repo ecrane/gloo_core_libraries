@@ -15,6 +15,7 @@ class DesktopLabel < Gloo::Core::Obj
 
   # The settings followed while the window is open.
   FOLLOWED = [ TEXT, WRAP, DesktopStyle::STYLE ].freeze
+  BOUND = TEXT
 
   #
   # The name of the object type.

@@ -38,6 +38,9 @@
 #                    Quit, quit_chosen.
 #   choose( item )   Choose a menu item, as a person would.
 #   show_about( name ) A simple About box.
+#   show_message( title, text )
+#                    A message box with an OK button, over the front
+#                    window. Returns at once.
 #   open_url( url )  Open a web page in the browser. True if it opened.
 #
 # A window view answers:
