@@ -238,14 +238,31 @@ class DesktopWindow < Gloo::Core::Obj
     prepare
     build( desktop )
     desktop.window_opened( self )
+    document&.remember_saved
     @view.show
   end
 
   #
-  # Close the window. Nothing if it's closed.
+  # Close the window. Nothing if it's closed. A changed document asks
+  # first; not with force.
   #
-  def close_window
-    @view.close if open?
+  def close_window( force: false )
+    return unless open?
+
+    @force_close = force
+    @view.close
+  ensure
+    @force_close = false
+  end
+
+  #
+  # Called by the view before it closes: can it? A changed document asks
+  # whether to save, and closes later (DesktopSaving).
+  #
+  def may_close?
+    return true if @force_close || document.nil?
+
+    return document.may_close?
   end
 
   #
@@ -291,14 +308,15 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
 
-  private
-
   #
   # The document this is the window of, or nil.
   #
   def document
     return parent.is_a?( DesktopDocument ) ? parent : nil
   end
+
+
+  private
 
   #
   # The path its place is kept by. Every copy of a document's window has

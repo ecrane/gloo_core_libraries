@@ -56,6 +56,8 @@ class DesktopAppTest < BaseEngineTest
 
     def set_menus( _spec ); end
 
+    def enable_save( _save, _revert ); end
+
   end
 
   def setup

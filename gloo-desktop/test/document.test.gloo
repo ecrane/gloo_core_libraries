@@ -77,3 +77,71 @@ tests [can] :
         exists? tests.documents.book.instances
         refute "expected no open document"
         tell ^.d to stop
+
+    saving [test] :
+      description [string] : a changed document is checked, then saved
+      saved [string] :
+      d [desktop] :
+      note [document] :
+        params [can] :
+          path [string] :
+        data [can] :
+          title [string] :
+        on_validate [script] :
+          if ^.data.title = 'Bad' then return 'Pick another title.'
+        on_write [script] :
+          put ^.data.title into tests.documents.saving.saved
+        window [window] :
+          content [panel] :
+            elements [can] :
+              title [field] :
+                bind [string] : title
+                required [bool] : true
+      on_test [script] :
+        tell ^.d to start
+        tell ^.note to open 'saving'
+        check ^.note.instances.1 for dirty?
+        refute "expected no changes yet"
+        tell ^.note.instances.1.window.content.elements.title to type 'Bad'
+        check ^.note.instances.1 for dirty?
+        assert "expected a change"
+        tell ^.note.instances.1 to save
+        refute "expected on_validate to stop the save"
+        tell ^.note.instances.1.window.content.elements.title to type 'Good'
+        tell ^.note.instances.1 to save
+        assert "expected it to be saved"
+        eval ^.saved = 'Good'
+        assert "expected on_write to run"
+        tell ^.d to stop
+
+    asks_before_closing [test] :
+      description [string] : closing a changed document asks first
+      saved [string] : no
+      d [desktop] :
+      note [document] :
+        params [can] :
+          path [string] :
+        data [can] :
+          title [string] :
+        on_write [script] :
+          put 'yes' into tests.documents.asks_before_closing.saved
+        window [window] :
+          content [panel] :
+            elements [can] :
+              title [field] :
+                bind [string] : title
+      on_test [script] :
+        tell ^.d to start
+        tell ^.note to open 'asks'
+        tell ^.note.instances.1.window.content.elements.title to type 'Changed'
+        tell ^.note.instances.1 to close
+        tell ^.d to answer 'Cancel'
+        exists? ^.note.instances.1
+        assert "expected Cancel to keep it open"
+        tell ^.note.instances.1 to close
+        tell ^.d to answer 'Save'
+        exists? ^.note.instances
+        refute "expected it to close"
+        eval ^.saved = 'yes'
+        assert "expected it to be saved"
+        tell ^.d to stop

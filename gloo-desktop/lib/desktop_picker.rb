@@ -405,6 +405,7 @@ class DesktopPicker < Gloo::Core::Obj
         '{on_change} (script) — run when a person picks something different: once, when the list closes. Not when a script changes the value.',
         '{on_gain_focus} (script) — run when the focus arrives.',
         '{on_lose_focus} (script) — run when the focus leaves. Not when its list opens, or the window closes.',
+        '{required} (boolean) — in a document: it cannot be saved while this is blank. Missing means no.',
         '{enabled} (boolean) — can it be used? Missing means yes.',
         '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'

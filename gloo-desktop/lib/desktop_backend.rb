@@ -41,6 +41,15 @@
 #   show_message( title, text )
 #                    A message box with an OK button, over the front
 #                    window. Returns at once.
+#   ask( view, title, text, buttons ) { |answer| … }
+#                    A question over the view's window. buttons: the
+#                    answers and their text ({ save: 'Save', … }), the
+#                    last one cancel. Returns at once; the block gets the
+#                    answer when there is one. Nothing if a question is
+#                    already open.
+#   enable_save( save, revert )
+#                    Can Save, and Revert, be chosen now? Chosen, they
+#                    call the app's save_chosen and revert_chosen.
 #   open_url( url )  Open a web page in the browser. True if it opened.
 #
 # A window view answers:
@@ -78,12 +87,15 @@
 #                    person is done it calls view_finished( values ), nil
 #                    for cancelled. The window can't be used meanwhile;
 #                    closing it cancels the list.
-#   update( title: ) The window's title changed.
+#   update( title:, modified: )
+#                    The window's title changed, or whether what it
+#                    shows has unsaved changes (either one, or both).
 #   show             Show it. The owner hears view_shown once it's on
 #                    screen.
 #   to_front         Bring it to the front. The owner hears
 #                    view_activated whenever it comes to the front.
-#   close            Close it, as its close button does. The owner hears
+#   close            Close it, as its close button does. The owner is
+#                    asked may_close?; if so it hears
 #                    view_closing (still there), then view_closed (gone).
 #   open?            Is it open?
 #   place            Where it is, while it's open: a hash of x, y, width

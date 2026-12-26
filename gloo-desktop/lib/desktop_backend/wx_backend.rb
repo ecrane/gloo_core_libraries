@@ -220,11 +220,31 @@ module DesktopBackend
     #
     def show_message( title, text )
       ::Wx.get_app.call_after do
-        dialog = ::Wx::MessageDialog.new( @front_view&.frame, title, ::Wx::MESSAGE_BOX_CAPTION_STR, ::Wx::OK | ::Wx::ICON_WARNING )
-        dialog.set_extended_message( text )
-        dialog.show_modal
-        dialog.destroy
+        show_box( @front_view&.frame, title, text, ::Wx::OK | ::Wx::ICON_WARNING )
       end
+    end
+
+    #
+    # Ask a question over the view's window. Later, as for a message box:
+    # the script or event that asked has finished by then. The block gets
+    # the answer.
+    #
+    def ask( view, title, text, buttons, &block )
+      return if @asking
+
+      @asking = true
+      ::Wx.get_app.call_after do
+        answer = ask_now( view.frame, title, text, buttons )
+        @asking = false
+        run_gloo { block.call( answer ) }
+      end
+    end
+
+    #
+    # Can Save, and Revert, be chosen now?
+    #
+    def enable_save( save, revert )
+      menus.enable_save( save, revert )
     end
 
     #
@@ -247,6 +267,37 @@ module DesktopBackend
     # ---------------------------------------------------------------------
 
     private
+
+    #
+    # Ask with a dialog, and give the answer: the key of the button.
+    # Two buttons are wx's OK and Cancel, three its Yes, No and Cancel,
+    # with our words.
+    #
+    def ask_now( frame, title, text, buttons )
+      words = buttons.values
+      style = words.size == 2 ? ::Wx::OK | ::Wx::CANCEL : ::Wx::YES_NO | ::Wx::CANCEL
+      id = show_box( frame, title, text, style | ::Wx::ICON_WARNING ) do |dialog|
+        words.size == 2 ? dialog.set_ok_cancel_labels( *words ) : dialog.set_yes_no_cancel_labels( *words )
+      end
+      return buttons.keys.first if [ ::Wx::ID_OK, ::Wx::ID_YES ].include?( id )
+
+      return id == ::Wx::ID_NO ? buttons.keys[ 1 ] : buttons.keys.last
+    end
+
+    #
+    # Show a message dialog and wait for a person. Gives the wx id of the
+    # button. The loop can't end meanwhile (heartbeat).
+    #
+    def show_box( frame, title, text, style )
+      @boxes = ( @boxes || 0 ) + 1
+      dialog = ::Wx::MessageDialog.new( frame, title, ::Wx::MESSAGE_BOX_CAPTION_STR, style )
+      dialog.set_extended_message( text )
+      yield dialog if block_given?
+      return dialog.show_modal
+    ensure
+      @boxes -= 1
+      dialog&.destroy
+    end
 
     #
     # Take gloo's params out of ARGV while wx starts (wx rejects what it
@@ -280,8 +331,22 @@ module DesktopBackend
     def loop_init( saved_argv )
       ARGV.replace( saved_argv )
       ::Wx.get_app.set_exit_on_frame_delete( false )
+      ::Wx.get_app.evt_query_end_session { |event| session_ending( event ) }
       start_heartbeat
       run_gloo { @app.loop_started }
+    end
+
+    #
+    # The Mac is logging out or shutting down, or Quit was chosen in the
+    # Dock. With unsaved changes, say not yet, and ask as Quit does.
+    #
+    def session_ending( event )
+      unsaved = false
+      run_gloo { unsaved = @app.unsaved_documents.any? }
+      return event.skip unless unsaved
+
+      event.veto
+      run_gloo { @app.quit_chosen }
     end
 
     #
@@ -332,6 +397,8 @@ module DesktopBackend
     #
     def heartbeat
       return run_gloo { @app.beat } unless @interrupted || @stop_requested
+      # A box is open over a window: the loop ends once it's answered.
+      return if @boxes&.positive?
 
       @heartbeat.stop
       run_gloo { @app.loop_ending }

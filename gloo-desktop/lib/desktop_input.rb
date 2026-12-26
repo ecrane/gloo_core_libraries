@@ -31,6 +31,8 @@
 module DesktopInput
 
   VALUE = 'value'.freeze
+  REQUIRED = 'required'.freeze
+  REQUIRED_TEXT = '%s is required.'.freeze
   ON_CHANGE = 'on_change'.freeze
   ON_GAIN_FOCUS = 'on_gain_focus'.freeze
   ON_LOSE_FOCUS = 'on_lose_focus'.freeze
@@ -99,6 +101,32 @@ module DesktopInput
   #
   def form_label
     return caption_text
+  end
+
+  #
+  # Must it have a value for its document to be saved? Only if required
+  # is true.
+  #
+  def required?
+    return find_child_value( REQUIRED ) == true
+  end
+
+  #
+  # Is it required, and blank? Not while it's hidden: it couldn't be
+  # filled in.
+  #
+  def missing?
+    return false unless required? && shown?
+
+    value = current_value
+    return value.is_a?( Array ) ? value.empty? : value.to_s.strip.empty?
+  end
+
+  #
+  # What to say when it's missing.
+  #
+  def missing_text
+    return format( REQUIRED_TEXT, caption_text )
   end
 
   #

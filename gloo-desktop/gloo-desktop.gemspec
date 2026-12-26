@@ -27,6 +27,7 @@ Gem::Specification.new do |spec|
     "lib/desktop_places.rb",
     "lib/desktop_window.rb",
     "lib/desktop_document.rb",
+    "lib/desktop_saving.rb",
     "lib/desktop_binding.rb",
     "lib/desktop_panel.rb",
     "lib/desktop_label.rb",

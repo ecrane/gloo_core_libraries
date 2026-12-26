@@ -188,6 +188,7 @@ class DesktopField < Gloo::Core::Obj
         '{on_submit} (script) — run when Enter is pressed. Not used in a multiline field.',
         '{on_gain_focus} (script) — run when the focus arrives.',
         '{on_lose_focus} (script) — run when the focus leaves (eg. check the value here). Not when the window closes.',
+        '{required} (boolean) — in a document: it cannot be saved while this is blank. Missing means no.',
         '{enabled} (boolean) — can it be typed in? Missing means yes.',
         '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'

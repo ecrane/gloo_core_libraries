@@ -47,7 +47,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 
 - `desktop` — the desktop app: started, it's the running app and runs the desktop loop
 - `window` (shortcut `win`) — a window: `open`, `close`, and `on_open`, `on_shown`, `on_closing`, `on_closed`. It opens where it was left (see Window Positions)
-- `document` (shortcut `doc`) — data and the window that shows it. `open` makes a copy for its `params` (or brings the one already open to the front), runs `on_read` to fill its `data`, and opens its window; `close` closes it (see Documents)
+- `document` (shortcut `doc`) — data and the window that shows it. `open` makes a copy for its `params` (or brings the one already open to the front), runs `on_read` to fill its `data`, and opens its window. `save`, `revert`, `dirty?` and `close` (see Documents)
 - `panel` — a panel of controls, laid out vertically, horizontally or as a `form` (labels on the left), with `spacing`, `padding`, `align`, `valign` and an optional `frame`; panels nest. A window's controls are in its `content` panel. `hide` / `show`, `enable` / `disable`
 - `label` — text in a window, optionally wrapped
 - `button` (shortcut `btn`) — a button that runs `on_click`; `tell … to click` clicks it from a script. `enable` / `disable`. With `default : true`, Enter clicks it. With `look : link` it looks like a link but still runs `on_click`
@@ -226,6 +226,10 @@ books [can] :
       favorite [bool] :
     on_read [script] :
       # Fill ^.data from the file at ^.params.path.
+    on_validate [script] :
+      if ^.data.title = 'Untitled' then return 'Give the book a title.'
+    on_write [script] :
+      # Write ^.data to the file at ^.params.path.
     window [window] :
       title [string] : Book
       bind_title [string] : title
@@ -234,6 +238,7 @@ books [can] :
         elements [can] :
           title [field] :
             bind [string] : title
+            required [bool] : true
           favorite [checkbox] :
             bind [string] : favorite
 ```
@@ -245,7 +250,16 @@ books [can] :
 - **If `on_read` has an error**, the window doesn't open: a message box says why, and `it` is false. A warning doesn't stop it.
 - **Where windows open.** The first is centred, and each new one is a little down and right of the last. They all have the size the last one closed had.
 
-Changes made in the window aren't saved yet: closing it drops them.
+**Saving.** `data` is what gets saved. The document is changed (`check ^[document] for dirty?`) while anything in `data` differs from what was last read or saved, whoever changed it, and its window shows it: a dot in the close button on a Mac, a `*` before the title elsewhere. Keep anything only shown, such as a total, beside `data`, and point to it with an alias: `text [alias] : ^[document].total`.
+
+- **Save** (Cmd+S) and **Revert** are added to the app's first menu, just above Close, when the app has a document. They act on the document in front; `include_save : false` on the menu bar takes them away. From a script: `tell ^[document] to save` and `to revert`.
+- **Before a save**, inputs with `required : true` can't be blank, then `on_validate` runs. It returns what's wrong as text; returning nothing, blank or `true` means it's fine. To report several things, build up the text and return it at the end. One message box lists every problem, and nothing is written.
+- **Then `on_write` runs.** If it has an error, a message box says why, and the document stays changed and open. As in any script, the lines after an error still run, so check what matters in `on_validate`.
+- **Closing** a changed document asks: Save, Don't Save or Cancel. So does stopping the desktop (Quit, or `tell app.desktop to stop`), one document at a time, and Cancel stops the quit. The `quit` verb and Ctrl-C don't ask: a warning in the log names what was lost.
+- **Revert** puts `data` back as it was last read or saved; `on_read` doesn't run again. The menu asks first, a script doesn't.
+- With no `on_write`, a document can't be saved, and nothing asks about changes.
+
+In a gloo test, `tell d to answer 'Save'` answers the question that's open.
 
 ---
 ## Window Positions

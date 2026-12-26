@@ -13,6 +13,9 @@
 #   include_edit_menu    Edit: Undo, Cut, Copy, Paste, Select All
 #   include_window_menu  Window: Minimize, Zoom, and on a Mac what macOS
 #                        adds (the open windows, Bring All to Front)
+#   include_save         Save (Cmd+S) and Revert, on the document in
+#                        front, just above Close; only in an app that
+#                        has a [document]
 #   include_close        Close (Cmd+W), on the window in front: at the
 #                        end of the app's first menu (as Terminal's is in
 #                        its Shell menu), or in a File menu if the app
@@ -32,7 +35,8 @@ class DesktopMenuBar < Gloo::Core::Obj
   INCLUDE_EDIT_MENU = 'include_edit_menu'.freeze
   INCLUDE_WINDOW_MENU = 'include_window_menu'.freeze
   INCLUDE_CLOSE = 'include_close'.freeze
-  SWITCHES = [ INCLUDE_ABOUT, INCLUDE_QUIT, INCLUDE_EDIT_MENU, INCLUDE_WINDOW_MENU, INCLUDE_CLOSE ].freeze
+  INCLUDE_SAVE = 'include_save'.freeze
+  SWITCHES = [ INCLUDE_ABOUT, INCLUDE_QUIT, INCLUDE_EDIT_MENU, INCLUDE_WINDOW_MENU, INCLUDE_CLOSE, INCLUDE_SAVE ].freeze
 
   # The settings followed while the desktop is running.
   FOLLOWED = SWITCHES
@@ -95,7 +99,8 @@ class DesktopMenuBar < Gloo::Core::Obj
       quit: include?( INCLUDE_QUIT ),
       edit_menu: include?( INCLUDE_EDIT_MENU ),
       window_menu: include?( INCLUDE_WINDOW_MENU ),
-      close: include?( INCLUDE_CLOSE )
+      close: include?( INCLUDE_CLOSE ),
+      save: include?( INCLUDE_SAVE )
     }
   end
 
@@ -119,6 +124,7 @@ class DesktopMenuBar < Gloo::Core::Obj
         '{include_quit} (boolean) — a Quit item. Missing means yes. On a Mac, macOS always has one.',
         '{include_edit_menu} (boolean) — the Edit menu: Undo, Cut, Copy, Paste, Select All. Missing means yes.',
         '{include_window_menu} (boolean) — the Window menu: Minimize, Zoom (on a Mac, with what macOS adds). Missing means yes.',
+        '{include_save} (boolean) — Save (Cmd+S) and Revert, just above Close, for the document in front. Only in an app with a [document]. Missing means yes.',
         '{include_close} (boolean) — a Close item (Cmd+W) for the window in front, at the end of the app\'s first menu, or in a File menu if the app has no menus. Missing means yes.'
       ],
       :errors => [

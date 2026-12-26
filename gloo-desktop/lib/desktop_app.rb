@@ -36,8 +36,10 @@ class DesktopApp < Gloo::Core::Obj
   ALREADY_RUNNING_ERR = 'Could not start the desktop: it is already running.'.freeze
   LOOP_RAN_ERR = 'Could not start the desktop: its loop has already run in this gloo process, and can run only once. Quit gloo and start it again.'.freeze
   UNAVAILABLE_ERR = 'Could not start the desktop: the toolkit could not be loaded: %s'.freeze
+  CANNOT_ANSWER_ERR = "Could not answer '%s': no question with that button is open.".freeze
   NOT_A_WINDOW_ERR = "Could not open the first window: '%s' is not a window.".freeze
   NOT_A_MENU_BAR_WARN = "%s: '%s' is not a menu bar; only the standard menus are shown.".freeze
+  CHANGES_LOST_WARN = 'Unsaved changes to %s were lost.'.freeze
   UNKNOWN_APP_FOLDER = '<folder>'.freeze
 
   #
@@ -162,7 +164,7 @@ class DesktopApp < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[start stop running?]
+    return super + %w[start stop running? answer]
   end
 
   #
@@ -184,12 +186,24 @@ class DesktopApp < Gloo::Core::Obj
 
   #
   # Stop the desktop: its loop ends. If it's the running app, the
-  # interpreter is again.
+  # interpreter is again. A document with unsaved changes is asked about
+  # first, and Cancel stops the stop.
   #
   def msg_stop
-    return end_as_running_app if running_app?
+    review_changes { stop_now }
+  end
 
-    stop
+  #
+  # Answer the question on screen (Save changes?), by its button, as a
+  # person would. For tests: only on the fake backend.
+  #
+  def msg_answer
+    return unless params_given?( 1 )
+
+    text, ok = param_value( 0 )
+    return unless ok
+
+    failed( format( CANNOT_ANSWER_ERR, text ) ) unless @backend.respond_to?( :answer ) && @backend.answer( text.to_s )
   end
 
   #
@@ -236,6 +250,7 @@ class DesktopApp < Gloo::Core::Obj
     @places = nil
     places
     @stopping = false
+    @discarded = nil
     point_front_window_at nil
     run_desktop_script ON_START
     refresh_menus
@@ -246,11 +261,14 @@ class DesktopApp < Gloo::Core::Obj
   #
   # Called by the backend inside the loop as it ends (stop, Ctrl-C):
   # close each open window the normal way, so its on_closing and
-  # on_closed run. Not on_last_window: the app is already stopping.
+  # on_closed run. Not on_last_window: the app is already stopping. It's
+  # too late to ask about unsaved changes: any not asked about (quit,
+  # Ctrl-C) are lost, with a warning.
   #
   def loop_ending
     @stopping = true
-    open_windows.dup.each( &:close_window )
+    ( unsaved_documents - discarded ).each { |d| @engine.warn format( CHANGES_LOST_WARN, d.display_name ) }
+    open_windows.dup.each { |w| w.close_window( force: true ) }
   end
 
   #
@@ -261,6 +279,8 @@ class DesktopApp < Gloo::Core::Obj
     open_windows << window
     point_front_window_at window
     live[ window ] = true
+    # The app's first document, loaded since the menus were made.
+    refresh_menus if window.document && !@save_items && menus_can_save?
     window.controls.each { |c| live[ c ] = true }
     bindings.window_opened( window )
   end
@@ -274,6 +294,7 @@ class DesktopApp < Gloo::Core::Obj
     live.delete( window )
     controls.each { |c| live.delete( c ) }
     bindings.window_closed( window )
+    refresh_save_items
     point_front_window_at open_windows.last if front_window.equal?( window ) || open_windows.empty?
     run_desktop_script ON_LAST_WINDOW if open_windows.empty? && !@stopping
   end
@@ -290,6 +311,19 @@ class DesktopApp < Gloo::Core::Obj
     owner.setting_changed( obj.name ) if owner && ( live.key?( owner ) || menu_parts.key?( owner ) )
     setting_in_group_changed( obj )
     bindings.value_changed( obj )
+    document_changed( obj )
+  end
+
+  #
+  # If the object is in an open document's data, show whether that has
+  # unsaved changes now.
+  #
+  def document_changed( obj )
+    return if open_documents.empty?
+
+    o = obj
+    o = o.parent while o && !o.is_a?( DesktopDocument )
+    o.show_changed if o&.open_document?
   end
 
   #
@@ -311,6 +345,86 @@ class DesktopApp < Gloo::Core::Obj
   #
   def window_activated( window )
     point_front_window_at window if open_windows.include?( window )
+    refresh_save_items
+  end
+
+
+  # ---------------------------------------------------------------------
+  #    Documents
+  # ---------------------------------------------------------------------
+
+  #
+  # The documents open now, oldest first.
+  #
+  def open_documents
+    return open_windows.filter_map( &:document )
+  end
+
+  #
+  # The open documents with changes that would be lost.
+  #
+  def unsaved_documents
+    return open_documents.select( &:unsaved? )
+  end
+
+  #
+  # The document in front, or nil.
+  #
+  def front_document
+    document = front_window&.document
+    return document&.open_document? ? document : nil
+  end
+
+  #
+  # Ask about each document with unsaved changes, one at a time, its
+  # window in front. The block runs once all are saved, or not wanted;
+  # not if one is cancelled, or couldn't be saved. No window closes
+  # before then.
+  #
+  def review_changes( dropped = [], &block )
+    open_documents.each { |d| d.window.finish_entries }
+    document = ( unsaved_documents - dropped ).first
+    unless document && loop_running?
+      @discarded = dropped
+      return block.call
+    end
+
+    document.window.view.to_front
+    document.ask_to_save do |go_on|
+      next unless go_on
+
+      dropped += [ document ] if document.unsaved?
+      review_changes( dropped, &block )
+    end
+  end
+
+  #
+  # Called by the backend when Save is chosen: the document in front is
+  # saved.
+  #
+  def save_chosen
+    document = front_document
+    document.save if document&.unsaved?
+  end
+
+  #
+  # Called by the backend when Revert is chosen: asks, then puts back the
+  # document in front.
+  #
+  def revert_chosen
+    document = front_document
+    document.ask_to_revert if document&.changed?
+  end
+
+  #
+  # Save and Revert can be chosen only when the document in front has
+  # changes.
+  #
+  def refresh_save_items
+    return unless @backend&.running?
+
+    document = front_document
+    @backend.enable_save( document&.unsaved? == true, document&.changed? == true )
   end
 
 
@@ -329,9 +443,20 @@ class DesktopApp < Gloo::Core::Obj
     bar = menu_bar
     spec = bar ? bar.menu_spec( parts ) : standard_menus
     spec[ :app_name ] = app_name
+    @save_items = spec[ :save ] &&= document?
     @menu_parts = {}.compare_by_identity
     parts.each { |part| @menu_parts[ part ] = true }
     @backend.set_menus( spec )
+    refresh_save_items
+  end
+
+  #
+  # Does the app have a [document]?
+  #
+  def document?( obj = @engine.heap.root )
+    return true if obj.is_a?( DesktopDocument )
+
+    return obj.children.any? { |child| document?( child ) }
   end
 
   #
@@ -368,11 +493,38 @@ class DesktopApp < Gloo::Core::Obj
   def beat
     @engine.clock.check
     @engine.run_queued
+    # A change inside a plain container isn't always announced.
+    front_document&.show_changed
     @prompt&.poll
   end
 
 
   private
+
+  #
+  # Stop the desktop, with nothing more to ask.
+  #
+  def stop_now
+    return end_as_running_app if running_app?
+
+    stop
+  end
+
+  #
+  # The documents whose changes the person chose not to save, as the
+  # desktop stops.
+  #
+  def discarded
+    return @discarded || []
+  end
+
+  #
+  # Are Save and Revert switched on for the menus?
+  #
+  def menus_can_save?
+    bar = menu_bar
+    return bar.nil? || bar.include?( DesktopMenuBar::INCLUDE_SAVE )
+  end
 
   #
   # Run the loop until it ends. Then the desktop is no longer the
@@ -425,7 +577,7 @@ class DesktopApp < Gloo::Core::Obj
   # The standard menus alone, for a desktop with no menu bar.
   #
   def standard_menus
-    return { menus: [], about: true, quit: true, edit_menu: true, window_menu: true, close: true }
+    return { menus: [], about: true, quit: true, edit_menu: true, window_menu: true, close: true, save: true }
   end
 
   #
@@ -505,7 +657,9 @@ class DesktopApp < Gloo::Core::Obj
           'started from a command typed at the gloo > prompt, it goes back to the prompt instead. ' \
           'While it runs at a terminal, a plain gloo (desktop) > prompt reads commands, for debugging (no editing or history; Ctrl-D closes it). ' \
           'Ctrl-C stops a script that is running; with nothing running, it ends the loop.',
-        'stop — End the loop. Each open window closes first, the normal way (on_closing, then on_closed). Safe to send to a desktop that is not running.',
+        'stop — End the loop. Each open window closes first, the normal way (on_closing, then on_closed). Safe to send to a desktop that is not running. ' \
+          'First, each document with unsaved changes is brought to the front and asked about: Save, Don\'t Save or Cancel. Cancel, or a save that fails, and the desktop carries on. (The quit verb and Ctrl-C don\'t ask: a warning names what was lost.)',
+        'answer {button} — In Test mode: answer the question that is open (Save changes?) by the text of its button, as a person would.',
         'running? — Is the desktop running? It is true or false.'
       ],
       :errors => [

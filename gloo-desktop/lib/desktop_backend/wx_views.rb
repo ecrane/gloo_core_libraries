@@ -1161,10 +1161,11 @@ module DesktopBackend
       @backend = backend
       @owner = owner
       @position = position
+      @title = title
       @frame = ::Wx::Frame.new( nil, title: title, size: [ width, height ], style: frame_style( resizable ) )
       @panels = []
       @labels = []
-      @frame.evt_close { |_event| closing }
+      @frame.evt_close { |event| closing( event ) }
       @frame.evt_size { |event| resized( event ) }
       @frame.evt_activate { |event| activated( event ) }
     end
@@ -1363,7 +1364,11 @@ module DesktopBackend
     # The window's settings changed while it's open (its title).
     #
     def update( settings )
-      @frame&.set_title( settings[ :title ] ) if settings.key?( :title )
+      return unless @frame
+
+      @title = settings[ :title ] if settings.key?( :title )
+      @modified = settings[ :modified ] if settings.key?( :modified )
+      show_title
     end
 
     #
@@ -1375,6 +1380,17 @@ module DesktopBackend
 
 
     private
+
+    #
+    # Show the title, and whether there are unsaved changes: on a Mac a
+    # dot in the close button, elsewhere a * before the title.
+    #
+    def show_title
+      return @frame.set_title( @modified ? "*#{@title}" : @title ) unless WxMenus.mac?
+
+      @frame.set_title( @title )
+      @frame.osx_set_modified( @modified == true )
+    end
 
     #
     # The frame's style: resizable or not.
@@ -1414,12 +1430,17 @@ module DesktopBackend
     end
 
     #
-    # The window is closing (its close button, close): the owner hears
+    # The window is closing (its close button, close). If the owner says
+    # it can't yet, it stays. Otherwise the owner hears
     # closing while the window is still there, then it's gone, then
     # closed. Not twice.
     #
-    def closing
+    def closing( event )
       return unless @frame
+
+      may_close = false
+      @backend.run_gloo { may_close = @owner.may_close? }
+      return event.can_veto && event.veto unless may_close
 
       @backend.run_gloo { @owner.view_closing }
       cancel_list( closing: true )

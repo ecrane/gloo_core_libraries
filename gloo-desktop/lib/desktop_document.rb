@@ -16,6 +16,8 @@
 # If on_read has an error the window doesn't open: a message box says
 # why. A half-read document looks like any other, with blank fields.
 #
+# What it does with changes (save, revert, asking) is in DesktopSaving.
+#
 # The scripts are on_read and on_write, not on_load and on_save: gloo
 # runs any script with those names when it loads or saves the file
 # they're in.
@@ -25,6 +27,7 @@ class DesktopDocument < Gloo::Core::Obj
 
   include DesktopScript
   include DesktopErrors
+  include DesktopSaving
 
   KEYWORD = 'document'.freeze
   KEYWORD_SHORT = 'doc'.freeze
@@ -121,7 +124,7 @@ class DesktopDocument < Gloo::Core::Obj
   # Get a list of message names that this object receives.
   #
   def self.messages
-    return super + %w[open close]
+    return super + %w[open close save revert dirty?]
   end
 
   #
@@ -287,23 +290,32 @@ class DesktopDocument < Gloo::Core::Obj
         '{params} (container) — what says which document it is: a path, an id. Filled by open, by position.',
         '{data} (container) — the data. The controls in the window bind to it by name.',
         '{on_read} (script) — run as the document opens, before its window: fill data, from wherever it is kept. ^.params and ^.data are this document\'s own.',
+        '{on_validate} (script) — run before a save, to check the data: return what is wrong as text, and nothing is saved. Returning nothing, blank or true means it can be saved.',
+        '{on_write} (script) — run to save the document: write data to wherever it is kept. Without it, the document cannot be saved.',
         '{window} (window) — the window. Its bind_title names the data its title follows.'
       ],
       :messages => [
         'open {params} — Open a document: a copy is made, the params are filled in, on_read runs, and its window opens. If one is open with the same params, its window comes to the front instead. With every param blank, it is always a new one.',
-        'close — Close an open document\'s window, as its close button does. For its own scripts: tell ^[document] to close.'
+        'close — Close an open document\'s window, as its close button does. For its own scripts: tell ^[document] to close.',
+        'save — Save an open document: the required inputs are checked, then on_validate runs, then on_write. It is true if it was saved. If not, a message box says why, and it is false.',
+        'revert — Put data back as it was last read or saved. The Revert menu item asks first; this does not.',
+        'dirty? — Does an open document have unsaved changes? It is true or false.'
       ],
       :errors => [
         "Could not open {document}: the desktop isn't running (tell app.desktop to start).",
         'Could not open {document}: it has no window.',
         'Could not open {document}: it takes {n} params, got {n}.',
-        "Could not close {document}: it isn't an open document."
+        "Could not close {document}: it isn't an open document. (The same for save and revert.)",
+        'Could not save {document}: it has no on_write script.'
       ],
       :notes => 'If on_read has an error, the document doesn\'t open: a message box says why, and it is false. A warning doesn\'t stop it. ' \
                 'The open documents are copies, books.book.instances.1 and so on; one goes when its window has closed, and they are never saved with the app\'s files. ' \
                 'In a document\'s scripts and aliases, ^ and ^[document] mean the open one they are in; a full path (books.book) means the document as declared, which is what to open. ' \
                 'The first window opens centred, each new one a little down and right of the last. All have the size the last one closed had, unless the window\'s remember_position is false. ' \
-                'Changes made in the window are not saved.',
+                'data is what gets saved: the document is changed (dirty?) while anything in it differs from what was last read or saved, whoever changed it. Keep what is only shown (a total) beside data, and point to it with an alias: text [alias] : ^[document].total. ' \
+                'Closing a changed document asks whether to save it, and so does stopping the desktop; the quit verb and Ctrl-C do not ask, and log a warning. ' \
+                'If on_write has an error, the save failed: a message box says why, and the document stays changed and open. on_write carries on after an error, as every script does, so a later line that writes the file still runs. ' \
+                'Save (Cmd+S) and Revert are added to the menus (see menu_bar). With no on_write, nothing asks about changes.',
       :examples => <<~EXAMPLES.strip
         books [can] :
           book [document] :
@@ -314,6 +326,10 @@ class DesktopDocument < Gloo::Core::Obj
               favorite [bool] :
             on_read [script] :
               put 'The book at ' + ^.params.path into ^.data.title
+            on_validate [script] :
+              if ^.data.title = 'Untitled' then return 'Give the book a title.'
+            on_write [script] :
+              show 'saving ' + ^.data.title
             window [window] :
               title [string] : Book
               bind_title [string] : title

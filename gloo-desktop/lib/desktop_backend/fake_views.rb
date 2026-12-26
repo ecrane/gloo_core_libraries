@@ -509,7 +509,7 @@ module DesktopBackend
     # already closed.
     #
     def close
-      return unless @open
+      return unless @open && @owner.may_close?
 
       @owner.view_closing
       cancel_list( closing: true )

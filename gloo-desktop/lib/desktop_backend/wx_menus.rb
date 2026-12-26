@@ -28,6 +28,8 @@ module DesktopBackend
     MINIMIZE = 'Minimize'.freeze
     ZOOM = 'Zoom'.freeze
     CLOSE = 'Close'.freeze
+    SAVE = 'Save'.freeze
+    REVERT = 'Revert'.freeze
 
     MODIFIER_NAMES = { cmd: 'Ctrl', ctrl: 'RawCtrl', alt: 'Alt', shift: 'Shift' }.freeze
     KEY_NAMES = { 'Backspace' => 'Back', 'PageUp' => 'PgUp', 'PageDown' => 'PgDn' }.freeze
@@ -43,6 +45,7 @@ module DesktopBackend
       @next_id = FIRST_ID
       @window_ids = {}
       @bound = false
+      @enabled = { SAVE => false, REVERT => false }
     end
 
     #
@@ -89,6 +92,21 @@ module DesktopBackend
       bar = build
       frame.set_menu_bar( bar )
       tidy_app_menu( bar )
+    end
+
+    #
+    # Can Save, and Revert, be chosen now? On every window's menu bar.
+    #
+    def enable_save( save, revert )
+      now = { SAVE => save, REVERT => revert }
+      return if now == @enabled
+
+      @enabled = now
+      return unless @spec && @spec[ :save ]
+
+      bars = @backend.window_views.filter_map { |view| view.frame&.get_menu_bar }
+      bars << @common_bar if @common_bar
+      bars.each { |bar| @enabled.each { |command, on| bar.enable( window_id( command ), on ) } }
     end
 
     #
@@ -159,6 +177,9 @@ module DesktopBackend
     # One of the Window menu's own items, on the window in front.
     #
     def window_command( command )
+      return @backend.run_gloo { @backend.app.save_chosen } if command == SAVE
+      return @backend.run_gloo { @backend.app.revert_chosen } if command == REVERT
+
       view = @backend.front_view
       return unless view&.open?
 
@@ -178,6 +199,7 @@ module DesktopBackend
       bar = ::Wx::MenuBar.new
       menus = @spec[ :menus ].map { |m| [ build_menu( m, true ), m[ :title ] ] }
       menus = [ [ ::Wx::Menu.new, 'File' ] ] if menus.empty? && first_menu_items?
+      add_save( menus.first&.first )
       add_close( menus.first&.first )
       add_app_items( menus.first&.first )
       menus.each { |menu, title| bar.append( menu, escape( title ) ) }
@@ -220,7 +242,19 @@ module DesktopBackend
     # Does anything go in the app's first menu (Close, About, Quit)?
     #
     def first_menu_items?
-      return @spec[ :close ] || @spec[ :about ] || @spec[ :quit ]
+      return @spec[ :save ] || @spec[ :close ] || @spec[ :about ] || @spec[ :quit ]
+    end
+
+    #
+    # Save (Cmd+S) and Revert, on the document in front, just above
+    # Close.
+    #
+    def add_save( menu )
+      return unless menu && @spec[ :save ]
+
+      menu.append_separator unless menu.get_menu_item_count.zero?
+      menu.append( window_id( SAVE ), "#{SAVE}\tCtrl+S" ).enable( @enabled[ SAVE ] )
+      menu.append( window_id( REVERT ), REVERT ).enable( @enabled[ REVERT ] )
     end
 
     #
@@ -230,7 +264,7 @@ module DesktopBackend
     def add_close( menu )
       return unless menu && @spec[ :close ]
 
-      menu.append_separator unless menu.get_menu_item_count.zero?
+      menu.append_separator unless @spec[ :save ] || menu.get_menu_item_count.zero?
       menu.append( window_id( CLOSE ), "#{CLOSE}\tCtrl+W" )
     end
 

@@ -41,6 +41,14 @@ class DesktopCheckbox < Gloo::Core::Obj
   end
 
 
+  #
+  # A checkbox always has an answer, so it's never required.
+  #
+  def required?
+    return false
+  end
+
+
   # ---------------------------------------------------------------------
   #    Children
   # ---------------------------------------------------------------------

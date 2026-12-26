@@ -66,6 +66,7 @@ module DesktopBackend
     #
     def run_loop( app )
       @app = app
+      @question = nil
       @running = true
       @app.loop_started
     end
@@ -178,6 +179,57 @@ module DesktopBackend
     #
     def show_message( title, text )
       messages << [ title, text ]
+    end
+
+    # The question that's open: { title:, text:, buttons: }, or nil.
+    attr_reader :question
+
+    # Can Save, and Revert, be chosen now?
+    attr_reader :save_enabled, :revert_enabled
+
+    #
+    # Ask a question: it stays open until it's answered.
+    #
+    def ask( _view, title, text, buttons, &block )
+      return if @question
+
+      @question = { title: title, text: text, buttons: buttons }
+      @on_answer = block
+    end
+
+    #
+    # Answer the question, by a button's text. False if there's no
+    # question, or it has no such button.
+    #
+    def answer( text )
+      key = @question && @question[ :buttons ].key( text )
+      return false unless key
+
+      @question = nil
+      @on_answer.call( key )
+      return true
+    end
+
+    #
+    # Can Save, and Revert, be chosen now?
+    #
+    def enable_save( save, revert )
+      @save_enabled = save
+      @revert_enabled = revert
+    end
+
+    #
+    # Choose Save, as a person would (for tests).
+    #
+    def choose_save
+      @app.save_chosen if @save_enabled
+    end
+
+    #
+    # Choose Revert, as a person would (for tests).
+    #
+    def choose_revert
+      @app.revert_chosen if @revert_enabled
     end
 
     #
