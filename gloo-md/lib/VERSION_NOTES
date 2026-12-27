@@ -1,3 +1,11 @@
+1.9 - 2026.12.27
+ - md_doc write changes only the fields that changed; the rest of the file stays as it was.
+ - md_doc write puts true in it, or false if the file couldn't be written.
+ - md_doc read keeps blank lines at the start of the body.
+ - A true/false, number or date put into a blank field is written as that type, not as text.
+ - markdown render takes a computed path as its destination.
+
+
 1.8 - 2026.12.18
  - Adds support for older versions of ruby back in.
 
