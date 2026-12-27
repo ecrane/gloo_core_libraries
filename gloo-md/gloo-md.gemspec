@@ -25,6 +25,7 @@ Gem::Specification.new do |spec|
     "lib/gloo-md.rb",
     "lib/md.rb",
     "lib/md_doc.rb",
+    "lib/md_frontmatter.rb",
     "lib/markdown_ext.rb"
   ]
 

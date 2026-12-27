@@ -65,6 +65,29 @@ class MarkdownTest < BaseEngineTest
   end
 
   #
+  # A group as the destination is a computed path.
+  #
+  def test_render_to_a_computed_path
+    create_md '# Hello'
+    @engine.parser.parse_immediate( 'create page1 as string' ).run
+    @engine.parser.parse_immediate( "tell m to render ( 'page' 1 )" ).run
+
+    assert_equal true, @engine.heap.it.value
+    assert_includes @engine.heap.root.find_child( 'page1' ).value, '<h1>Hello</h1>'
+  end
+
+  #
+  # A computed path that names nothing is reported by that path.
+  #
+  def test_render_to_a_missing_computed_path_is_an_error
+    create_md '# Hello'
+    @engine.parser.parse_immediate( "tell m to render ( 'page' 9 )" ).run
+
+    assert_equal Gloo::Core::NotFound.object( 'page9' ), @engine.heap.error.value
+    assert_equal false, @engine.heap.it.value
+  end
+
+  #
   # A destination that doesn't exist is an error, and it is false.
   #
   def test_render_to_a_missing_destination_is_an_error

@@ -303,6 +303,7 @@ class MdDocTest < BaseEngineTest
     d = create_doc
     d.msg_write
     assert_includes @engine.heap.error.value, 'has no path'
+    assert_equal false, @engine.heap.it.value
   end
 
   #
@@ -315,6 +316,7 @@ class MdDocTest < BaseEngineTest
 
     assert @engine.error?
     assert_includes @engine.heap.error.value, 'Could not write'
+    assert_equal false, @engine.heap.it.value
   end
 
   #
@@ -332,6 +334,7 @@ class MdDocTest < BaseEngineTest
 
       assert_includes @engine.heap.error.value, "isn't valid YAML"
       assert_equal original, File.read( path )
+      assert_equal false, @engine.heap.it.value
     end
   end
 
@@ -511,6 +514,185 @@ class MdDocTest < BaseEngineTest
   def test_a_time_inside_a_list_is_written_in_utc
     _, written = book( "---\nseen:\n  - 2026-10-01 09:30:00\n---\nBody.\n" )
     assert_includes written, "- 2026-10-01 09:30:00\n"
+  end
+
+
+  # ---------------------------------------------------------------------
+  #    Only what changed (MdFrontmatter)
+  # ---------------------------------------------------------------------
+
+  # A file with one of each thing the YAML writer would change.
+  MIXED = <<~MD
+    ---
+    # About it
+    tags:
+      - soft_dev
+      - "[[📔 Range]]"
+    title: "10 Things"   # the title
+    page:
+    author: "[[🚹 Alan M. Davis]]"
+    favorite:
+    empty: ''
+    id: 007
+    version: 1.10
+    flow: [a, b]
+    summary: |
+      One.
+      ---
+      Two.
+
+    # After the summary
+    folded: >-
+      long
+      text
+    series:
+      name: 'A'   # the name
+      links:
+      - one
+    long: #{'word ' * 30}end
+    created_at: "2026.08.01 10:30"
+    ---
+
+
+    Body.
+  MD
+
+  #
+  # Read this text as a file, change it with the block (given the
+  # frontmatter and the md_doc), write, and return the new text.
+  #
+  def rewritten( text )
+    Dir.mktmpdir do |dir|
+      path = File.join( dir, 'doc.md' )
+      File.binwrite( path, text )
+      d = create_doc
+      d.find_child( 'path' ).set_value( path )
+      d.msg_read
+      yield d.find_child( 'frontmatter' ), d if block_given?
+      d.msg_write
+      return File.binread( path ).force_encoding( 'UTF-8' )
+    end
+  end
+
+  #
+  # The text of MIXED (or other text) with one field set to a value.
+  #
+  def with_field( key, value, text = MIXED )
+    return rewritten( text ) { |fm| fm.find_child( key ).set_value( value ) }
+  end
+
+  def test_nothing_changed_gives_the_same_bytes
+    assert_equal MIXED, rewritten( MIXED )
+    assert_equal true, @engine.heap.it.value
+  end
+
+  def test_other_shapes_unchanged_give_the_same_bytes
+    [
+      "No frontmatter.\n", "", "---\n---\nBody.\n", "---\na: 1\n---", "---\na: 1\n---\n",
+      "---\r\na: x\r\n---\r\n\r\nBody.\r\n", "---\n{a: 1, b: x}\n---\nBody.\n",
+      "---\n# only a comment\n---\nBody.\n", "---\na: 1\na: 2\n---\nBody.\n", "---\n  a: 1\n  b: x\n---\nBody.\n",
+      "---\nyes: 1\n2026-10-01: x\n---\nBody.\n", "---  \na: 1\n--- \nBody.\n", "---\nn: .nan\n---\n"
+    ].each { |text| assert_equal text, rewritten( text ) }
+    refute @engine.error?
+  end
+
+  def test_only_the_changed_field_is_different
+    {
+      'title' => [ 'title: "10 Things"   # the title', 'title: "New"   # the title', 'New' ],
+      'page' => [ "page:\n", "page: 12\n", '12' ],
+      'favorite' => [ "favorite:\n", "favorite: true\n", 'true' ],
+      'author' => [ '"[[🚹 Alan M. Davis]]"', '"[[🚹 Sam 🗣️ Lee]]"', '[[🚹 Sam 🗣️ Lee]]' ],
+      'summary' => [ "summary: |\n  One.\n  ---\n  Two.\n", "summary: Short\n", 'Short' ],
+      'folded' => [ "folded: >-\n  long\n  text\n", "folded: other\n", 'other' ],
+      'long' => [ "#{'word ' * 30}end", "#{'new ' * 40}end", "#{'new ' * 40}end" ],
+      'created_at' => [ '2026.08.01 10:30', '2026.12.27 09:00', '2026.12.27 09:00' ]
+    }.each do |key, ( old, new, value )|
+      assert_equal MIXED.sub( old, new ), with_field( key, value )
+    end
+  end
+
+  def test_a_blanked_field_has_nothing_after_the_colon
+    assert_equal MIXED.sub( 'folded: >-\n  long\n  text'.gsub( '\n', "\n" ), 'folded:' ), with_field( 'folded', '' )
+  end
+
+  def test_text_in_a_blank_field_that_only_looks_like_a_number_stays_text
+    assert_includes with_field( 'page', '007' ), "page: '007'\n"
+    assert_includes with_field( 'page', 'yes' ), "page: 'yes'\n"
+  end
+
+  def test_a_changed_list_keeps_its_style
+    text = rewritten( MIXED ) { @engine.parser.parse_immediate( "tell d.frontmatter.tags to add '[[📔 Deep]]'" ).run }
+    assert_equal MIXED.sub( "Range]]\"\n", "Range]]\"\n  - \"[[📔 Deep]]\"\n" ), text
+    text = rewritten( MIXED ) { @engine.parser.parse_immediate( "tell d.frontmatter.flow to add 'c'" ).run }
+    assert_equal MIXED.sub( '[a, b]', '[a, b, c]' ), text
+  end
+
+  def test_a_list_with_no_indent_stays_so
+    text = "---\ntags:\n- a\n---\n"
+    assert_equal "---\ntags:\n- a\n- b\n---\n",
+      rewritten( text ) { @engine.parser.parse_immediate( "tell d.frontmatter.tags to add 'b'" ).run }
+  end
+
+  def test_a_change_in_a_block_writes_only_that_block
+    text = rewritten( MIXED ) { @engine.parser.parse_immediate( "put 'B' into d.frontmatter.series.name" ).run }
+    before, after = MIXED.split( "series:\n" )
+    assert text.start_with?( "#{before}series:\n  name: B\n" )
+    assert text.end_with?( after[ after.index( 'long:' ).. ] )
+  end
+
+  def test_a_new_field_goes_at_the_end
+    text = rewritten( MIXED ) { |fm| @engine.factory.create_string( 'medium', '📖 Kindle', fm ) }
+    assert_equal MIXED.sub( "10:30\"\n", "10:30\"\nmedium: \"📖 Kindle\"\n" ), text
+  end
+
+  def test_a_field_added_where_there_were_none
+    add = proc { |fm| @engine.factory.create_string( 'a', 'x', fm ) }
+    assert_equal "---\na: x\n---\nBody.\n", rewritten( "Body.\n", &add )
+    assert_equal "---\na: x\n---\nBody.\n", rewritten( "---\n---\nBody.\n", &add )
+  end
+
+  def test_windows_line_endings_and_an_indent_are_kept
+    assert_equal "---\r\na: z\r\nb: 1\r\n---\r\n", with_field( 'a', 'z', "---\r\na: x\r\nb: 1\r\n---\r\n" )
+    assert_equal "---\n  a: z\n  b: 1\n---\n", with_field( 'a', 'z', "---\n  a: x\n  b: 1\n---\n" )
+  end
+
+  def test_the_last_of_a_repeated_key_is_the_one_changed
+    assert_equal "---\na: 1\na: 3\n---\n", with_field( 'a', '3', "---\na: 1\na: 2\n---\n" )
+  end
+
+  def test_fields_on_one_line_are_written_a_line_each
+    assert_equal "---\na: 2\nb: x\n---\n", with_field( 'a', '2', "---\n{a: 1, b: x}\n---\n" )
+  end
+
+  def test_block_text_that_keeps_its_blank_lines
+    text = "---\na: |+\n  x\n\n\nb: 1\n---\n"
+    assert_equal text, rewritten( text )
+    assert_equal "---\na: z\nb: 1\n---\n", with_field( 'a', 'z', text )
+  end
+
+  def test_the_body_changes_alone
+    text = rewritten( MIXED ) { |_, d| d.find_child( 'body' ).set_value( "\nNew.\n" ) }
+    assert_equal MIXED.sub( "\n\nBody.\n", "\nNew.\n" ), text
+  end
+
+  def test_awkward_text_reads_back_as_it_was
+    [ "a: b", "# no", "- x", "it's \"it\"", "back\\slash \\U0001F6B9 🚹", "two\nlines 🚹\n", "---\nx", "  spaced  ",
+      "tab\there", "null", "~", "\u2028 sep", "\uE000 🚹", "x\n\n\n", "[[a]]\nb" ].each do |value|
+      %w[title summary page].each do |key|
+        text = with_field( key, value )
+        assert_equal true, @engine.heap.it.value, "#{key}: #{value.inspect}"
+        rewritten( text ) { |fm| assert_equal value, fm.find_child( key ).value }
+      end
+    end
+  end
+
+  #
+  # If the result wouldn't read back the same, it isn't written.
+  #
+  def test_a_result_that_would_not_read_back_is_not_written
+    file = MdFrontmatter.new( "---\na: 1\n---\nBody.\n" )
+    file.define_singleton_method( :field_text ) { |*| "a: wrong\n" }
+    assert_nil file.content_with( { 'a' => 2 }, { 'a' => 1 }, "Body.\n" )
   end
 
 end

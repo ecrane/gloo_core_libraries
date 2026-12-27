@@ -76,10 +76,12 @@ class Md < Gloo::Core::Obj
     html = Md.md_2_html( html )
 
     if @params&.token_count&.positive?
-      pn = Gloo::Core::Pn.new( @engine, @params.first )
-      o = pn.resolve
+      path = param_path( 0 )
+      return @engine.heap.it.set_to( false ) unless path
+
+      o = Gloo::Core::Pn.new( @engine, path ).resolve
       unless o
-        @engine.err Gloo::Core::NotFound.object( @params.first )
+        @engine.err Gloo::Core::NotFound.object( path )
         return @engine.heap.it.set_to( false )
       end
 
@@ -151,7 +153,7 @@ class Md < Gloo::Core::Obj
         'kept as plain text, with a warning.',
       :messages => [
         'show — Show the markdown data in the terminal.',
-        'render {dst} — Convert the markdown to HTML. With {dst}, the HTML is put in the {dst} object and it is true (a {dst} that does not exist is an error, and it is false). With no {dst}, the HTML is put in it.',
+        'render {dst} — Convert the markdown to HTML. With {dst}, the HTML is put in the {dst} object and it is true (a {dst} that does not exist is an error, and it is false); it can be a computed path in parentheses: render ( "pages." n ). With no {dst}, the HTML is put in it.',
         'update_asset_path — Update asset paths for all images in the source markdown, so files can refer to images from a path different from the page using them.'
       ],
       :examples => <<~EXAMPLES.strip

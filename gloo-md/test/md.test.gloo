@@ -67,6 +67,15 @@ tests [can] :
         tell ^^.src to render tests.md.no_such_object
         refute "expected render to a missing destination to put false in it"
 
+    render_to_a_computed_path [test] :
+      description [string] : a group as the destination is the path it works out to
+      on_test [script] :
+        put '# Computed' into ^^.src
+        tell ^^.src to render ( 'tests.md.' 'html' )
+        assert "expected render to put true in it"
+        check ^^.html for substring? "<h1>Computed</h1>"
+        assert "expected the HTML in the object the path names"
+
     render_inline_markdown [test] :
       description [string] : common inline markdown renders
       on_test [script] :

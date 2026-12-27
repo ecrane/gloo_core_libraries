@@ -5,8 +5,7 @@
 # Holds a file path and exposes the frontmatter fields as container
 # children and the Markdown body as a text child.
 #
-require 'yaml'
-require 'date'
+require 'md_frontmatter'
 
 class MdDoc < Gloo::Core::Obj
 
@@ -16,6 +15,8 @@ class MdDoc < Gloo::Core::Obj
   PATH        = 'path'.freeze
   FRONTMATTER = 'frontmatter'.freeze
   BODY        = 'body'.freeze
+
+  NOT_THE_SAME_ERR = "Could not write '%s': the frontmatter wouldn't read back the same.".freeze
 
 
   # ---------------------------------------------------------------------
@@ -106,34 +107,15 @@ class MdDoc < Gloo::Core::Obj
   end
 
   #
-  # Serialize frontmatter and body children back to the file at path.
-  # Re-reads the current file for its frontmatter, so keys with no child
-  # are kept, in their place, and each value keeps its type (see
-  # Gloo::Convert::DataTree#data_of). Creates the file if it does not
-  # exist.
+  # Write the frontmatter and body children to the file at path. Only
+  # the lines of the fields that changed are changed in it: it's read
+  # again to compare (MdFrontmatter). Keys with no child are kept, and
+  # each value keeps its type (see Gloo::Convert::DataTree#data_of).
+  # Creates the file if it does not exist.
+  # It is true when the file was written, false if it couldn't be.
   #
   def msg_write
-    path = resolve_path
-    return unless path
-
-    # Re-read the file for the old frontmatter.
-    base = {}
-    if File.exist?( path )
-      content = read_file( path )
-      return unless content
-
-      base, _ = parse_frontmatter( content, path )
-      # Invalid frontmatter was reported; don't overwrite the file.
-      return unless base
-    end
-
-    fm_can = find_child FRONTMATTER
-    base = data_tree.data_of( fm_can, base ) if fm_can
-
-    body = find_child BODY
-    body_text = body ? body.value.to_s : ''
-
-    file_op( 'write', path ) { File.write( path, build_content( base, body_text ) ) }
+    @engine.heap.it.set_to( write_doc )
   end
 
 
@@ -142,6 +124,35 @@ class MdDoc < Gloo::Core::Obj
   # ---------------------------------------------------------------------
 
   private
+
+  #
+  # Write the file. True if it was written; if not, the reason was
+  # reported.
+  #
+  def write_doc
+    path = resolve_path
+    return false unless path
+
+    content = File.exist?( path ) ? read_file( path ) : ''
+    return false unless content
+
+    old, old_body = parse_frontmatter( content, path )
+    # Invalid frontmatter was reported; don't overwrite the file.
+    return false unless old
+
+    fm_can = find_child FRONTMATTER
+    data = fm_can ? data_tree.data_of( fm_can, old ) : old
+    body = find_child BODY
+    body_text = body ? body.value.to_s : old_body
+
+    updated = MdFrontmatter.new( content ).content_with( data, old, body_text )
+    unless updated
+      @engine.err format( NOT_THE_SAME_ERR, path )
+      return false
+    end
+
+    return !file_op( 'write', path ) { File.write( path, updated ) }.nil?
+  end
 
   #
   # The converter between frontmatter and the frontmatter container:
@@ -197,15 +208,13 @@ class MdDoc < Gloo::Core::Obj
   # and fm_hash is nil.
   #
   def parse_frontmatter( content, path )
-    if content =~ /\A---\s*\n(.*?\n)---\s*\n?(.*)\z/m
-      fm_text, body_text = $1, $2
-      fm_hash = YAML.safe_load( fm_text, permitted_classes: [ Date, Time ] ) || {}
-      return fm_hash, body_text if fm_hash.is_a?( Hash )
+    file = MdFrontmatter.new( content )
+    return {}, content unless file.yaml
 
-      return frontmatter_err( path, "it isn't a list of key: value pairs" )
-    end
+    fm_hash = MdFrontmatter.load( file.yaml ) || {}
+    return fm_hash, file.body if fm_hash.is_a?( Hash )
 
-    return {}, content
+    return frontmatter_err( path, "it isn't a list of key: value pairs" )
   rescue Psych::SyntaxError => e
     return frontmatter_err( path, "it isn't valid YAML (#{e.problem})" )
   rescue Psych::Exception => e
@@ -220,38 +229,6 @@ class MdDoc < Gloo::Core::Obj
     return nil, nil
   end
 
-  #
-  # Build the file content string from a frontmatter hash and body text.
-  # Emits frontmatter as YAML between --- delimiters.
-  #
-  def build_content( fm_hash, body_text )
-    if fm_hash.empty?
-      return body_text
-    end
-
-    # Write times in UTC, as they were most likely written, not local time.
-    fm_hash = in_utc( fm_hash )
-
-    # to_yaml emits "---\nkey: val\n"; strip the leading "---\n" and rewrap.
-    fm_yaml = fm_hash.to_yaml.sub( /\A---\n/, '' )
-
-    # to_yaml writes a UTC time as 2026-10-01 09:30:00.000000000 Z. A time
-    # with no zone reads as UTC, so dropping the suffix keeps the same time.
-    fm_yaml = fm_yaml.gsub( /(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.0+ Z$/, '\1' )
-    "---\n#{fm_yaml}---\n#{body_text}"
-  end
-
-  #
-  # The data with every time in it, in lists and blocks too, in UTC.
-  #
-  def in_utc( data )
-    case data
-    when Hash then data.transform_values { |v| in_utc( v ) }
-    when Array then data.map { |v| in_utc( v ) }
-    when Time then data.getutc
-    else data
-    end
-  end
 
   # ---------------------------------------------------------------------
   #    Object Documentation
@@ -274,11 +251,11 @@ class MdDoc < Gloo::Core::Obj
       :children => [
         'path (file) — Path to the Markdown file.',
         'frontmatter (container) — Container whose children map to YAML frontmatter keys.',
-        'body (text) — The Markdown body (everything after the --- closing delimiter).'
+        'body (text) — The Markdown body (everything after the --- line that ends the frontmatter).'
       ],
       :messages => [
         'read — Read the file at path, parse the YAML frontmatter and Markdown body. The frontmatter children are replaced with exactly the keys in the file (keys from an earlier read are removed). A plain value becomes a string child (dates and times as text, times in UTC), a list an array (eg. frontmatter.author.0), and a nested block a container, recursively: a list of blocks is an array of containers. Populates frontmatter.* children and body. It is true when the file was read, false if it could not be.',
-        'write — Serialize frontmatter children back to YAML and combine with body. Writes the result to the file at path, creating it if it does not exist. Key order is preserved, and keys with no child are kept. Arrays are written as lists and containers as nested blocks. A value keeps its YAML type (a date, time, number or true/false), in lists and blocks too, matched by key and position: unchanged values always, and changed values when the new text is that type too (eg. 2026-10-05 for a date); otherwise the new text is written as text.'
+'write — Write frontmatter and body to the file at path, creating it if it does not exist. Only the lines of the fields that changed are changed: the rest of the file, its quotes, comments and blank lines too, stays as it was. A new field goes at the end, and keys with no child are kept. Arrays are written as lists and containers as nested blocks; a change inside one writes that whole field again. A blank value is written with nothing after the colon, and one put into a blank field is written as YAML would take it (favorite: true, page: 12). A value keeps its YAML type (a date, time, number or true/false), in lists and blocks too, matched by key and position, when the new text is that type too (eg. 2026-10-05 for a date); otherwise the new text is written as text. It is true when the file was written, false if it could not be.'
       ],
       :notes => 'If the file has no frontmatter block, frontmatter ' \
         'will have no children and body will contain the full file ' \
@@ -287,7 +264,8 @@ class MdDoc < Gloo::Core::Obj
         'does not exist or cannot be read, and frontmatter that is not ' \
         'valid YAML. An empty path or a failed write is also an error ' \
         'for write; write does not overwrite a file whose frontmatter ' \
-        "is not valid YAML. Uses Ruby's built-in psych library for " \
+        'is not valid YAML, or where the result would not read back the ' \
+        "same. Uses Ruby's built-in psych library for " \
         'YAML parsing — no additional dependencies.',
       :examples => <<~EXAMPLES.strip
         load lib md

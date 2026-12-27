@@ -203,6 +203,25 @@ END
         eval ^^.err_fired = true
         assert "expected a failed write to fire on_error"
 
+    write_puts_true_or_false_in_it [test] :
+      description [string] : write puts true in it, or false when it fails
+      expect_errors [bool] : true
+      on_test [script] :
+        create tests.md_doc.doc14 as md_doc
+        put tests.md_doc.tmp_dir '/gloo_md_doc_it.md' into tests.md_doc.doc14.path
+        put 'Body.' into tests.md_doc.doc14.body
+        eval false
+        tell tests.md_doc.doc14 to write
+        assert "expected write to put true in it"
+        create tests.md_doc.it_file as file
+        put tests.md_doc.doc14.path into tests.md_doc.it_file
+        tell tests.md_doc.it_file to delete
+
+        put '/no/such/folder/gloo_md_doc.md' into tests.md_doc.doc14.path
+        eval true
+        tell tests.md_doc.doc14 to write
+        refute "expected a failed write to put false in it"
+
     write_keeps_a_changed_date [test] :
       description [string] : a changed date is written as a date, not quoted text
       on_test [script] :
@@ -265,3 +284,53 @@ END
         eval tests.md_doc.book_copy.frontmatter.author.0 = '[[Mark G. Graff]]'
         assert "expected the authors kept"
         tell tests.md_doc.book_file to delete
+
+
+    # A quote as Obsidian has it: links in quotes, blanks, a comment.
+    quote_file [file] :
+    quote_text [text] :
+    quote_src [text] : BEGIN
+---
+# About the quote
+tags:
+  - soft_dev
+title: "10 Things"
+page:
+author: "[[🚹 Alan M. Davis]]"
+favorite:
+---
+
+Body.
+END
+
+    write_nothing_changed [test] :
+      description [string] : a file written back unchanged is the same
+      on_test [script] :
+        put $.gloo_tmp and '/gloo_md_same.md' into tests.md_doc.quote_file
+        tell tests.md_doc.quote_file to write tests.md_doc.quote_src
+        create tests.md_doc.same as md_doc
+        put tests.md_doc.quote_file into tests.md_doc.same.path
+        tell tests.md_doc.same to read
+        tell tests.md_doc.same to write
+        tell tests.md_doc.quote_file to read tests.md_doc.quote_text
+        eval tests.md_doc.quote_text = tests.md_doc.quote_src
+        assert "expected the file to be as it was"
+        tell tests.md_doc.quote_file to delete
+
+    write_one_changed_field [test] :
+      description [string] : only the changed field's line is different
+      on_test [script] :
+        put $.gloo_tmp and '/gloo_md_one.md' into tests.md_doc.quote_file
+        tell tests.md_doc.quote_file to write tests.md_doc.quote_src
+        create tests.md_doc.one as md_doc
+        put tests.md_doc.quote_file into tests.md_doc.one.path
+        tell tests.md_doc.one to read
+        put true into tests.md_doc.one.frontmatter.favorite
+        tell tests.md_doc.one to write
+        tell tests.md_doc.quote_file to read tests.md_doc.quote_text
+        check tests.md_doc.quote_text for substring? 'favorite: true'
+        assert "expected favorite to be true"
+        tell tests.md_doc.quote_text to sub 'favorite: true' 'favorite:'
+        eval tests.md_doc.quote_text = tests.md_doc.quote_src
+        assert "expected the rest of the file to be as it was"
+        tell tests.md_doc.quote_file to delete
