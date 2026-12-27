@@ -1122,7 +1122,7 @@ module DesktopBackend
       end
       # After another column is dragged, the last takes up the change;
       # later, as the new width is set only once the event is done.
-      @list.evt_list_col_end_drag( @list.id ) { ::Wx::Timer.after( 1 ) { stretch_last_column if @list } }
+      @list.evt_list_col_end_drag( @list.id ) { @backend.later { stretch_last_column if @list } }
     end
 
     #
@@ -1427,7 +1427,7 @@ module DesktopBackend
       @frame.show
       @backend.draw_now( @frame )
       @backend.window_activated( self )
-      ::Wx.get_app.call_after { @backend.run_gloo { @owner.view_shown } if open? }
+      @backend.later { @backend.run_gloo { @owner.view_shown } if open? }
     end
 
     #
@@ -1534,7 +1534,7 @@ module DesktopBackend
       event.skip
       return if @labels.empty?
 
-      ::Wx.get_app.call_after do
+      @backend.later do
         next unless open?
 
         @labels.each( &:rewrap )

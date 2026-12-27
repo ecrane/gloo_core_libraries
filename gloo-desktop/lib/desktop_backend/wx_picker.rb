@@ -70,7 +70,7 @@ module DesktopBackend
       @window_view.list_opening( self )
       sheet = !window && ::Wx::PLATFORM == 'WXOSX'
       # Noted before it opens, so the focus going to it isn't passed on.
-      @list_window = WxPickerWindow.new( @window_view.frame, list, title, sheet ) { |values| list_done( values ) }
+      @list_window = WxPickerWindow.new( @window_view.backend, @window_view.frame, list, title, sheet ) { |values| list_done( values ) }
       @list_window.open
     end
 
@@ -100,7 +100,7 @@ module DesktopBackend
       @box.set_min_size( ::Wx::Size.new( WxFieldView::MIN_WIDTH, -1 ) )
       row.add( @box, 1, @one_per_line ? ::Wx::EXPAND : ::Wx::ALIGN_CENTER_VERTICAL )
       # Later, once wx has finished with the click.
-      @box.evt_left_down { |_event| ::Wx.get_app.call_after { ask_to_open } }
+      @box.evt_left_down { |_event| @window_view.backend.later { ask_to_open } }
       @box.evt_key_down { |event| key_pressed( event ) }
       watch_focus( @box )
     end
@@ -201,7 +201,8 @@ module DesktopBackend
     # Finished, it runs the block with the values picked, or nil if it
     # was cancelled.
     #
-    def initialize( frame, list, title, sheet, &on_done )
+    def initialize( backend, frame, list, title, sheet, &on_done )
+      @backend = backend
       @frame = frame
       @list = list
       @sheet = sheet
@@ -249,7 +250,7 @@ module DesktopBackend
         dialog.hide
         @frame.raise_window
       end
-      ::Wx.get_app.call_after { dialog.destroy }
+      @backend.later { dialog.destroy }
     end
 
 

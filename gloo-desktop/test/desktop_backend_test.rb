@@ -187,4 +187,11 @@ class DesktopBackendTest < BaseEngineTest
     assert_kind_of Proc, trap( 'INT', 'DEFAULT' )
   end
 
+  # wxRuby's call_after can crash the app (see WxBackend#later).
+  def test_the_wx_backend_never_uses_call_after
+    lib = File.expand_path( '../lib', __dir__ )
+    users = Dir[ "#{lib}/**/*.rb" ].select { |f| File.read( f ).include?( '.call_after' ) }
+    assert_empty users
+  end
+
 end

@@ -32,6 +32,9 @@ module DesktopBackend
 
     # The wx timer id of the heartbeat.
     HEARTBEAT_TIMER_ID = 1001
+    # The wx timer id of what's to be done later, and how long it waits.
+    LATER_TIMER_ID = 1002
+    LATER_MS = 1
 
     # The engine, for the views' warnings.
     attr_reader :engine
@@ -63,6 +66,7 @@ module DesktopBackend
       @engine = engine
       @running = false
       @interrupted = false
+      @later = []
     end
 
     #
@@ -220,7 +224,7 @@ module DesktopBackend
     # go on meanwhile.
     #
     def show_message( title, text )
-      ::Wx.get_app.call_after do
+      later do
         show_box( @front_view&.frame, title, text, ::Wx::OK | ::Wx::ICON_WARNING )
       end
     end
@@ -234,7 +238,7 @@ module DesktopBackend
       return if @asking
 
       @asking = true
-      ::Wx.get_app.call_after do
+      later do
         answer = ask_now( view.frame, title, text, buttons )
         @asking = false
         run_gloo { block.call( answer ) }
@@ -334,6 +338,7 @@ module DesktopBackend
       ::Wx.get_app.set_exit_on_frame_delete( false )
       ::Wx.get_app.evt_query_end_session { |event| session_ending( event ) }
       start_heartbeat
+      make_later_timer
       run_gloo { @app.loop_started }
     end
 
@@ -378,6 +383,17 @@ module DesktopBackend
     end
 
     #
+    # Do the block in a moment, once what wx and gloo are doing now has
+    # finished. In place of wxRuby's call_after (wxruby3 2.0.0): its event can be
+    # looked at by Ruby's garbage collector after wx has freed it, which
+    # crashes the app now and then.
+    #
+    def later( &block )
+      @later << block
+      start_later
+    end
+
+    #
     # Draw what's waiting to be drawn, now, rather than when the script
     # that's running has finished. The person can't use any window but
     # this one meanwhile, and nothing else that waits for the script
@@ -391,6 +407,7 @@ module DesktopBackend
     ensure
       app.resume_processing_of_pending_events
       @drawing = false
+      start_later
     end
 
     private
@@ -407,6 +424,36 @@ module DesktopBackend
       @heartbeat = ::Wx::Timer.new( wx_app, HEARTBEAT_TIMER_ID )
       wx_app.evt_timer( HEARTBEAT_TIMER_ID ) { heartbeat }
       @heartbeat.start( HEARTBEAT_MS )
+    end
+
+    #
+    # Set up the timer that runs what's to be done later.
+    #
+    def make_later_timer
+      wx_app = ::Wx.get_app
+      @later_timer = ::Wx::Timer.new( wx_app, LATER_TIMER_ID )
+      wx_app.evt_timer( LATER_TIMER_ID ) { run_later }
+    end
+
+    #
+    # Start the wait, if there's anything to do.
+    #
+    def start_later
+      @later_timer.start( LATER_MS, true ) if @later.any? && @running
+    end
+
+    #
+    # Do what was to be done later, in order. Not while a window is being
+    # drawn (draw_now starts the wait again). Anything added meanwhile
+    # waits its turn. One of them can wait for a person (a message box);
+    # the rest are then done from the box's own loop.
+    #
+    def run_later
+      return if @drawing
+
+      @later.size.times { @later.shift&.call }
+    ensure
+      start_later
     end
 
     #
