@@ -65,7 +65,7 @@ gloo-desktop is a presenter: an app uses only one of `web`, `cli` and `desktop`.
 - `menu_item` (shortcut `mitem`) — runs `do` when chosen, or by its `shortcut`
 - `divider` — a line between items
 
-Any control can `stretch` to take its panel's leftover space, and be hidden and shown again (`tell … to hide` / `show`, or `put` into its `visible`); a hidden control takes no space, and a hidden panel hides everything in it. Labels, buttons and links take a text style: `style [alias]` to a container of `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
+Any control can `stretch` to take its panel's leftover space, and be hidden and shown again (`tell … to hide` / `show`, or `put` into its `visible`); a hidden control takes no space, and a hidden panel hides everything in it. Labels, buttons and links take a text style: `style [alias]` to a container of `font` (a typeface's name, like `Georgia`), `size`, `weight`, `italic`, `underline`, `color` (a name like `gray`, or `#rrggbb`) and `align`, so a look is set in one place:
 
 ```gloo
 styles [can] :
@@ -253,7 +253,7 @@ books [can] :
 **Saving.** `data` is what gets saved. The document is changed (`check ^[document] for dirty?`) while anything in `data` differs from what was last read or saved, whoever changed it, and its window shows it: a dot in the close button on a Mac, a `*` before the title elsewhere. Keep anything only shown, such as a total, beside `data`, and point to it with an alias: `text [alias] : ^[document].total`.
 
 - **Save** (Cmd+S) and **Revert** are added to the app's first menu, just above Close, when the app has a document. They act on the document in front; `include_save : false` on the menu bar takes them away. From a script: `tell ^[document] to save` and `to revert`.
-- **Before a save**, inputs with `required : true` can't be blank, then `on_validate` runs. It returns what's wrong as text; returning nothing, blank or `true` means it's fine. To report several things, build up the text and return it at the end. One message box lists every problem, and nothing is written.
+- **Before a save**, inputs with `required : true` can't be blank (in a `form`, a `*` after the label marks them), then `on_validate` runs. It returns what's wrong as text; returning nothing, blank or `true` means it's fine. To report several things, build up the text and return it at the end. One message box lists every problem, and nothing is written.
 - **Then `on_write` runs.** If it has an error, a message box says why, and the document stays changed and open. As in any script, the lines after an error still run, so check what matters in `on_validate`.
 - **Closing** a changed document asks: Save, Don't Save or Cancel. So does stopping the desktop (Quit, or `tell app.desktop to stop`), one document at a time, and Cancel stops the quit. The `quit` verb and Ctrl-C don't ask: a warning in the log names what was lost.
 - **Revert** puts `data` back as it was last read or saved; `on_read` doesn't run again. The menu asks first, a script doesn't.
@@ -269,6 +269,7 @@ A window opens centred the first time. After that it opens with the position and
 - `remember_position : false` on a window always opens it centred, with its `width` and `height`.
 - A window with `resizable : false` has its position remembered, not its size.
 - A window left on a screen that's gone is moved onto one that's there. One left partly off the edge stays there, as long as its title bar can be reached.
+- A window can't be made smaller than its controls need, or than its own `width` and `height` if they're less.
 - A window closed while it fills the screen keeps the place it had before.
 
 They're kept in `{code}.windows.gloo` in gloo's config folder (`~/gloo/config`), by the window's path, so a renamed window starts centred again. Delete the file (with the app closed) to forget them, for example to see a changed `width` or `height`. The file is for one machine, so if you keep `~/gloo` in git, ignore `config/*.windows.gloo`. In Test mode it goes in gloo's tmp folder, so tests don't change where your windows were.

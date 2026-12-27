@@ -109,4 +109,46 @@ class DesktopFormTest < BaseEngineTest
     assert labels.first.settings[ :visible ]
   end
 
+  REQUIRED_APP = <<~GLOO.freeze
+    d [desktop] :
+    w [window] :
+      content [panel] :
+        layout [string] : form
+        elements [can] :
+          title [field] :
+            required [bool] : true
+          author [field] :
+          page [panel] :
+            caption [string] : Page
+            layout [string] : horizontal
+            elements [can] :
+              number [field] :
+                required [bool] : true
+  GLOO
+
+  def test_a_required_input_is_marked
+    open_app REQUIRED_APP
+    assert_equal [ 'Title *', 'Author', 'Page *' ], texts
+  end
+
+  def test_the_mark_goes_while_it_is_disabled
+    open_app REQUIRED_APP
+    run_cmd 'tell w.content.elements.title to disable'
+    run_cmd 'tell w.content.elements.page.elements.number to disable'
+    assert_equal [ 'Title', 'Author', 'Page' ], texts
+    run_cmd 'tell w.content.elements.title to enable'
+    assert_equal 'Title *', texts.first
+  end
+
+  def test_the_mark_follows_required
+    open_app REQUIRED_APP
+    run_cmd 'put false into w.content.elements.title.required'
+    assert_equal 'Title', texts.first
+  end
+
+  def test_the_mark_is_not_in_the_message
+    open_app REQUIRED_APP
+    assert_equal 'Title is required.', obj( 'w.content.elements.title' ).missing_text
+  end
+
 end

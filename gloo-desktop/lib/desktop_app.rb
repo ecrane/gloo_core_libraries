@@ -545,10 +545,12 @@ class DesktopApp < Gloo::Core::Obj
 
   #
   # Was the desktop started by a command typed at the gloo > prompt
-  # (debugging), rather than by the app's start file? Nothing has been
-  # typed until the prompt runs.
+  # (debugging), rather than by the app's start file? Before gloo 7.9
+  # the engine can't say, so it's whether anything has been typed.
   #
   def started_from_prompt?
+    return @engine.at_prompt? if @engine.respond_to?( :at_prompt? )
+
     return !@engine.last_cmd.nil?
   end
 

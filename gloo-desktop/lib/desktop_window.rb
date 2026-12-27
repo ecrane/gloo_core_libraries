@@ -344,6 +344,13 @@ class DesktopWindow < Gloo::Core::Obj
   end
 
   #
+  # The size the window asks for: its width and height.
+  #
+  def own_size
+    return { width: size_value( WIDTH, DEFAULT_WIDTH ), height: size_value( HEIGHT, DEFAULT_HEIGHT ) }
+  end
+
+  #
   # Where the window goes: its size, and its position (x and y), nil to
   # centre it. That's where it was left, if it's remembered; one that
   # can't be resized always has the size it asks for. A document's has the
@@ -351,7 +358,7 @@ class DesktopWindow < Gloo::Core::Obj
   # (DesktopDocument#next_position).
   #
   def placement( desktop )
-    size = { width: size_value( WIDTH, DEFAULT_WIDTH ), height: size_value( HEIGHT, DEFAULT_HEIGHT ) }
+    size = own_size
     place = desktop.places.find( place_path, desktop.backend.displays ) if remember_position?
     size = place.slice( :width, :height ) if place && resizable?
     return size.merge( position: document.definition.next_position( size, desktop.backend.displays ) ) if document
@@ -376,7 +383,7 @@ class DesktopWindow < Gloo::Core::Obj
   #
   def build( desktop )
     @desktop = desktop
-    @view = desktop.backend.open_window( self, title: title_value, resizable: resizable?, **placement( desktop ) )
+    @view = desktop.backend.open_window( self, title: title_value, resizable: resizable?, own_size: own_size, **placement( desktop ) )
     @controls = []
     content = find_child( CONTENT )
     return unless content
@@ -429,6 +436,7 @@ class DesktopWindow < Gloo::Core::Obj
                 'The first time, a window opens centred. After that it opens with the position and size it had when it last closed ' \
                 '(quitting closes every window), rather than its width and height; one that can\'t be resized has just its position remembered. ' \
                 'If that\'s no longer on a screen, it is moved onto one. ' \
+                'It can\'t be made smaller than its controls need, or than its own width and height if they are less. ' \
                 'Positions are kept by the window\'s path in {code}.windows.gloo, in gloo\'s config folder; delete the file to forget them. ' \
                 'In Test mode the file is in gloo\'s tmp folder instead. ' \
                 'The title, and any setting a control follows (a label\'s text, a button\'s enabled, visible), can be an alias to another object: ' \

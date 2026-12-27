@@ -220,6 +220,25 @@ class DesktopControlsTest < BaseEngineTest
     assert_equal expected, control( 'name' ).settings[ :style ]
   end
 
+  def test_a_style_can_name_a_font
+    start_app
+    run_cmd 'create plain as can'
+    run_cmd 'create plain.font as string : "Georgia"'
+    run_cmd 'create holder as can'
+    run_cmd 'create holder.style as alias : plain'
+    assert_equal( { font: 'Georgia' }, DesktopStyle.for( @engine, obj( 'holder' ) ) )
+  end
+
+  def test_a_style_can_take_off_the_underline
+    start_app
+    run_cmd 'create plain as can'
+    run_cmd 'create plain.underline as bool : false'
+    run_cmd 'create plain.size as int : 12'
+    run_cmd 'create holder as can'
+    run_cmd 'create holder.style as alias : plain'
+    assert_equal( { size: 12, underline: false }, DesktopStyle.for( @engine, obj( 'holder' ) ) )
+  end
+
   def test_no_style_is_plain_text
     open_app
     assert_equal( {}, control( 'tag' ).settings[ :style ] )

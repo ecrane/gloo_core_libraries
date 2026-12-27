@@ -73,13 +73,25 @@ module DesktopBackend
     end
 
     #
+    # Is there a font by that name? wx takes any name, and quietly uses
+    # another font. A warning if there isn't.
+    #
+    def self.font_name( engine, name )
+      return name if ::Wx::Font.new( ::Wx::FontInfo.new( 12 ) ).set_face_name( name )
+
+      engine.warn "'#{name}' is not a font on this computer; using the normal one."
+      return nil
+    end
+
+    #
     # The font for a text style, from the control's own font. Built new
     # from its face name: on macOS a copy of the system font won't go
     # italic, but a font made with the same face name will.
     #
-    def self.font( style, base_font )
+    def self.font( engine, style, base_font )
+      face = font_name( engine, style[ :font ] ) if style[ :font ]
       info = ::Wx::FontInfo.new( style[ :size ] || base_font.get_point_size )
-      info = info.face_name( base_font.get_face_name )
+      info = info.face_name( face || base_font.get_face_name )
       info = info.weight( style[ :weight ] ? weight( style[ :weight ] ) : base_font.get_weight )
       info = info.italic if style[ :italic ]
       info = info.underlined if style[ :underline ]
@@ -91,7 +103,7 @@ module DesktopBackend
     # from the font and colour it had.
     #
     def self.apply_style( engine, control, style, base_font, base_colour )
-      control.set_font( font( style, base_font ) )
+      control.set_font( font( engine, style, base_font ) )
       colour = style[ :color ] ? colour( engine, style[ :color ] ) : nil
       control.set_foreground_colour( colour || base_colour )
     end
@@ -193,6 +205,26 @@ module DesktopBackend
       return settings[ :align ] != 'left' || settings[ :layout ] == 'form' if @vertical
 
       return settings[ :valign ] != 'top'
+    end
+
+    #
+    # The least room the panel's elements need, with the space around
+    # them.
+    #
+    def least_size
+      return @outer.get_min_size
+    end
+
+    #
+    # Place the group of elements up and down a vertical panel, by its
+    # valign. When they're too tall for the panel they start at its top,
+    # so it's the end that's cut off, not the start.
+    #
+    def place_group
+      return if !@vertical || @settings[ :valign ] == 'top' || @inner_item.get_flag.anybits?( ::Wx::EXPAND )
+
+      fits = least_size.height <= @wx.get_size.height
+      @inner_item.set_flag( ( fits ? group_flag : ::Wx::ALIGN_TOP ) | ::Wx::ALL )
     end
 
     #
@@ -305,6 +337,9 @@ module DesktopBackend
   #
   class WxLabelView
 
+    # The narrowest that wrapped text can be made.
+    SMALLEST_WRAP = 80
+
     #
     # Make the label in the panel. Text aligned by its style fills the
     # panel across, so the alignment shows.
@@ -333,9 +368,26 @@ module DesktopBackend
     end
 
     #
+    # Count wrapped text as small as it can be, one short line, while the
+    # window's smallest size is worked out.
+    #
+    def hold_small
+      @wx.set_min_size( ::Wx::Size.new( SMALLEST_WRAP, @wx.get_char_height ) ) if @settings[ :wrap ]
+    end
+
+    #
+    # Back to the size of its text.
+    #
+    def let_go
+      @wx.set_min_size( ::Wx::Size.new( -1, -1 ) ) if @settings[ :wrap ]
+    end
+
+    #
     # Put the text back, wrapped to the window's width if it wraps.
     #
     def rewrap
+      # wx skips a wrap to the width it last had, even for new text.
+      @wx.wrap( -1 ) if @settings[ :wrap ]
       @wx.set_label( @settings[ :text ] )
       @wx.wrap( @window_view.wrap_width( @panel ) ) if @settings[ :wrap ]
     end
@@ -438,8 +490,8 @@ module DesktopBackend
       @wx.set_label( text( settings ) )
       @wx.show( settings.fetch( :visible, true ) )
       @wx.enable( settings.fetch( :enabled, true ) )
-      style = settings[ :style ].merge( underline: true )
-      @wx.set_font( WxNames.font( style, @base_font ) )
+      style = { underline: true }.merge( settings[ :style ] )
+      @wx.set_font( WxNames.font( @window_view.engine, style, @base_font ) )
       colour = style[ :color ] ? WxNames.colour( @window_view.engine, style[ :color ] ) : nil
       @wx.set_normal_colour( colour || @base_colour )
       @wx.set_hover_colour( colour || @base_hover )
@@ -971,6 +1023,10 @@ module DesktopBackend
   #
   class WxTableView
 
+    # The smallest a table can be made: a few rows.
+    SMALLEST_WIDTH = 200
+    SMALLEST_HEIGHT = 120
+
     # A column with no width given starts this wide; the last column is
     # never narrower.
     DEFAULT_WIDTH = 150
@@ -991,6 +1047,22 @@ module DesktopBackend
       watch_list
       panel.add_item( @wx, settings, expand: true )
       update( settings, relayout: false )
+    end
+
+    #
+    # Count the table as small as it can be, while the window's smallest
+    # size is worked out: wx would ask for room for every column.
+    #
+    def hold_small
+      @own_min = @wx.get_min_size
+      @wx.set_min_size( ::Wx::Size.new( SMALLEST_WIDTH, SMALLEST_HEIGHT ) )
+    end
+
+    #
+    # Back to the size it asks for.
+    #
+    def let_go
+      @wx.set_min_size( @own_min )
     end
 
     #
@@ -1166,14 +1238,17 @@ module DesktopBackend
     # Make the window (not shown yet) for its owner (the [window]
     # object), with its settings.
     #
-    def initialize( backend, owner, title:, width:, height:, resizable:, position: nil )
+    def initialize( backend, owner, title:, width:, height:, resizable:, own_size:, position: nil )
       @backend = backend
       @owner = owner
       @position = position
+      @resizable = resizable
+      @own_size = own_size
       @title = title
       @frame = ::Wx::Frame.new( nil, title: title, size: [ width, height ], style: frame_style( resizable ) )
       @panels = []
       @labels = []
+      @tables = []
       @frame.evt_close { |event| closing( event ) }
       @frame.evt_size { |event| resized( event ) }
       @frame.evt_activate { |event| activated( event ) }
@@ -1244,7 +1319,9 @@ module DesktopBackend
     # Add a table to the parent, for its owner ([table_view]).
     #
     def add_table( parent, settings, owner )
-      return WxTableView.new( self, parent, settings, owner )
+      table = WxTableView.new( self, parent, settings, owner )
+      @tables << table
+      return table
     end
 
     #
@@ -1332,7 +1409,10 @@ module DesktopBackend
       return unless @frame
 
       @frame.layout
-      @panels.each { |panel| panel.wx.layout }
+      @panels.each do |panel|
+        panel.place_group
+        panel.wx.layout
+      end
     end
 
     #
@@ -1342,6 +1422,7 @@ module DesktopBackend
     #
     def show
       relayout
+      limit_size
       @position ? @frame.move( @position ) : @frame.centre
       @frame.show
       @backend.draw_now( @frame )
@@ -1391,6 +1472,39 @@ module DesktopBackend
 
 
     private
+
+    #
+    # Set the smallest the window can be made: what its controls need,
+    # with a line for text that wraps and a few rows of a table, or the size it asks for if that's
+    # less. One remembered smaller than that is made bigger.
+    #
+    def limit_size
+      return unless @resizable && @panels.any?
+
+      needed = needed_size
+      least = ::Wx::Size.new( [ needed.width, @own_size[ :width ] ].min, [ needed.height, @own_size[ :height ] ].min )
+      @frame.set_min_size( least )
+      size = @frame.get_size
+      return if size.width >= least.width && size.height >= least.height
+
+      @frame.set_size( ::Wx::Size.new( [ size.width, least.width ].max, [ size.height, least.height ].max ) )
+      relayout
+    end
+
+    #
+    # How big the window has to be to show its controls whole.
+    #
+    def needed_size
+      small = @labels + @tables
+      small.each( &:hold_small )
+      # Each panel works out its size again, inside out.
+      @panels.reverse_each { |panel| panel.wx.invalidate_best_size }
+      needed = @panels.first.least_size
+      return @frame.client_to_window_size( needed )
+    ensure
+      small.each( &:let_go )
+      @panels.reverse_each { |panel| panel.wx.invalidate_best_size }
+    end
 
     #
     # Show the title, and whether there are unsaved changes: on a Mac a

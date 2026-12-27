@@ -139,7 +139,7 @@ class DesktopAppTest < BaseEngineTest
   # Pretend a command was typed at the gloo > prompt.
   #
   def typed_at_prompt
-    @engine.last_cmd = 'tell d to start'
+    @engine.define_singleton_method( :at_prompt? ) { true }
   end
 
 

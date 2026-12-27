@@ -142,8 +142,9 @@ module DesktopBackend
     #
     # Make a window (not shown yet) for its owner, the [window] object.
     #
-    def open_window( owner, title:, width:, height:, resizable:, position: nil )
-      view = WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable, position: position )
+    def open_window( owner, title:, width:, height:, resizable:, own_size:, position: nil )
+      view = WxWindowView.new( self, owner, title: title, width: width, height: height, resizable: resizable, own_size: own_size,
+                                position: position )
       window_views << view
       menus.attach( view.frame )
       return view

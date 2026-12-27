@@ -13,7 +13,7 @@
 #   name [label] :
 #     style [alias] : styles.title
 #
-# The children read: size (points), weight, italic, underline, color (a
+# The children read: font (a typeface's name, like Georgia), size (points), weight, italic, underline, color (a
 # name like gray, or #rrggbb), align (left, center, right). No style,
 # or a setting left out, means normal system text.
 #
@@ -25,6 +25,7 @@
 module DesktopStyle
 
   STYLE = 'style'.freeze
+  FONT = 'font'.freeze
   SIZE = 'size'.freeze
   WEIGHT = 'weight'.freeze
   ITALIC = 'italic'.freeze
@@ -60,12 +61,16 @@ module DesktopStyle
   #
   def self.read( engine, control, style )
     result = {}
+    font = style.find_child_value( FONT ).to_s.strip
+    result[ :font ] = font unless font.empty?
     size = style.find_child_value( SIZE )
     result[ :size ] = size.to_i if size.to_i.positive?
     add_choice( result, engine, control, style, WEIGHT, WEIGHTS )
     add_choice( result, engine, control, style, ALIGN, ALIGNS )
     result[ :italic ] = true if style.find_child_value( ITALIC ) == true
-    result[ :underline ] = true if style.find_child_value( UNDERLINE ) == true
+    # A link is underlined unless its style says not.
+    underline = style.find_child_value( UNDERLINE )
+    result[ :underline ] = underline if [ true, false ].include?( underline )
     add_color( result, engine, control, style )
     return result
   end

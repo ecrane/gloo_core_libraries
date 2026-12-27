@@ -83,6 +83,19 @@ class DesktopPanel < Gloo::Core::Obj
   end
 
   #
+  # Its label in a form, if it has a caption: marked if an input in it
+  # has to be filled in.
+  #
+  def form_label
+    label = super
+    elements = find_child( ELEMENTS )
+    return label unless label && elements
+
+    marked = elements.children.any? { |c| c.is_a?( DesktopInput ) && c.marked? }
+    return marked ? format( DesktopInput::REQUIRED_LABEL, label ) : label
+  end
+
+  #
   # A panel is more than a line tall.
   #
   def tall?
@@ -248,6 +261,8 @@ class DesktopPanel < Gloo::Core::Obj
                 'In a form, a field, checkbox, choice or date picker is labelled with its name, made readable (last_read_at is Last read at), or its caption. ' \
                 'Any other element (a button, a panel of buttons, a label) has a label only if it has a caption; it sits in the right column. ' \
                 'Fields and pickers in a form widen with the window. ' \
+                'An input with required has a * after its label, while it is enabled; so has a panel with a caption and such an input in it. ' \
+                'With valign center or bottom, elements too tall for the panel start at its top. ' \
                 'align does not move the controls in a form. A change to a caption shows at once.',
       :examples => <<~EXAMPLES.strip
         content [panel] :

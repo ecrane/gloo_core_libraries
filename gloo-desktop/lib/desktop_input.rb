@@ -33,6 +33,8 @@ module DesktopInput
   VALUE = 'value'.freeze
   REQUIRED = 'required'.freeze
   REQUIRED_TEXT = '%s is required.'.freeze
+  # A required input's label in a form.
+  REQUIRED_LABEL = '%s *'.freeze
   ON_CHANGE = 'on_change'.freeze
   ON_GAIN_FOCUS = 'on_gain_focus'.freeze
   ON_LOSE_FOCUS = 'on_lose_focus'.freeze
@@ -97,10 +99,26 @@ module DesktopInput
   end
 
   #
-  # Its label in a form panel: always one (see caption_text).
+  # Its label in a form panel: always one (see caption_text), marked if
+  # it has to be filled in.
   #
   def form_label
-    return caption_text
+    return marked? ? format( REQUIRED_LABEL, caption_text ) : caption_text
+  end
+
+  #
+  # Is its label marked as required? Not while it's disabled, as nobody
+  # can fill it in.
+  #
+  def marked?
+    return required? && enabled?
+  end
+
+  #
+  # An input also follows required, for its label's mark.
+  #
+  def followed_settings
+    return super + [ REQUIRED ]
   end
 
   #
@@ -149,6 +167,9 @@ module DesktopInput
       @entered = nil
     end
     super
+    # In a panel with a label of its own, the mark is on that.
+    panel = parent&.parent
+    panel.relabel if panel.is_a?( DesktopPanel ) && name != VALUE
   end
 
   #

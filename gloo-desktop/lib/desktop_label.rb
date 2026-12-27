@@ -111,7 +111,7 @@ class DesktopLabel < Gloo::Core::Obj
       :children => [
         '{text} (string) — the text shown.',
         '{wrap} (boolean) — wrap long text onto more lines, to fit the window\'s width. Missing means one line.',
-        '{style} (alias) — a text style: a container with size, weight, italic, underline, color and align (see Notes).',
+        '{style} (alias) — a text style: a container with font, size, weight, italic, underline, color and align (see Notes).',
         '{visible} (boolean) — shown or hidden; a hidden control takes no space. Missing means shown.',
         '{stretch} (boolean) — take the leftover space in its panel.'
       ],
@@ -120,7 +120,7 @@ class DesktopLabel < Gloo::Core::Obj
         'show — Show it again.'
       ],
       :notes => 'A text style is a plain container, usually in the app\'s styles file, that labels and buttons point to with style [alias]. ' \
-                'Its children: size (points), weight (light, normal, medium, semibold, bold, heavy), italic, underline, ' \
+                'Its children: font (a typeface on this computer, like Georgia; a warning if it is not there), size (points), weight (light, normal, medium, semibold, bold, heavy), italic, underline (a link has one unless this is false), ' \
                 'color (a name like gray or dark blue, or #rrggbb), align (left, center, right: the text within the label). ' \
                 'Leave a setting out for normal system text. ' \
                 'While the window is open, a change to text, wrap or visible shows at once; a change inside the style shows when the window next opens. ' \

@@ -187,8 +187,15 @@ module DesktopControl
     return unless @view
     return unless followed_settings.include?( name )
 
-    @row_label&.update( row_label_settings ) if [ VISIBLE, CAPTION ].include?( name )
+    relabel
     @view.update( view_settings )
+  end
+
+  #
+  # Its label in a form may have changed: show it as it is now.
+  #
+  def relabel
+    @row_label&.update( row_label_settings )
   end
 
 
