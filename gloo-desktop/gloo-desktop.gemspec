@@ -66,9 +66,9 @@ Gem::Specification.new do |spec|
 
   spec.require_paths = ['lib']
 
-  # gloo 7.5: app objects and the running app, the clock and its
-  # turns, value changes, one presenter per app.
-  spec.add_dependency 'gloo', '>= 7.8'
+  # gloo 7.9: return (a document's on_validate), and asking if a command
+  # was typed at the prompt.
+  spec.add_dependency 'gloo', '>= 7.9'
   # The toolkit. Only the wx backend loads it, when the desktop starts.
   spec.add_dependency 'wxruby3', '>= 2.0'
 
