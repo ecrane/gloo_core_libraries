@@ -247,6 +247,7 @@ class DesktopPanel < Gloo::Core::Obj
                 'Any control in a panel\'s elements can have stretch. ' \
                 'In a form, a field, checkbox, choice or date picker is labelled with its name, made readable (last_read_at is Last read at), or its caption. ' \
                 'Any other element (a button, a panel of buttons, a label) has a label only if it has a caption; it sits in the right column. ' \
+                'Fields and pickers in a form widen with the window. ' \
                 'align does not move the controls in a form. A change to a caption shows at once.',
       :examples => <<~EXAMPLES.strip
         content [panel] :

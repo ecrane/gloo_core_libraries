@@ -36,7 +36,7 @@ module DesktopBackend
       make_box( row )
       make_button( row )
       @wx.set_sizer( row )
-      panel.add_item( @wx, settings, expand: panel.vertical?, one_line: !@one_per_line )
+      panel.add_item( @wx, settings, expand: panel.fields_fill?, one_line: !@one_per_line )
       update( settings, relayout: false )
     end
 

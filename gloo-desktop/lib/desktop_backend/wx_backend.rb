@@ -376,6 +376,22 @@ module DesktopBackend
       end
     end
 
+    #
+    # Draw what's waiting to be drawn, now, rather than when the script
+    # that's running has finished. The person can't use any window but
+    # this one meanwhile, and nothing else that waits for the script
+    # (message boxes, on_shown, timers) runs early.
+    #
+    def draw_now( frame )
+      app = ::Wx.get_app
+      @drawing = true
+      app.suspend_processing_of_pending_events
+      app.safe_yield( frame, true )
+    ensure
+      app.resume_processing_of_pending_events
+      @drawing = false
+    end
+
     private
 
     #
@@ -396,6 +412,8 @@ module DesktopBackend
     # One beat.
     #
     def heartbeat
+      return if @drawing
+
       return run_gloo { @app.beat } unless @interrupted || @stop_requested
       # A box is open over a window: the loop ends once it's answered.
       return if @boxes&.positive?

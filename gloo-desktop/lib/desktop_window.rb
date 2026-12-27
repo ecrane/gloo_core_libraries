@@ -9,7 +9,9 @@
 #   on_open     before it appears: fill it in, so it shows up complete.
 #               Only when it really opens, not when it's brought to the
 #               front.
-#   on_shown    once it's on screen: start something slow.
+#   on_shown    once it's on screen: start something slow. (Or open a
+#               window, such as Loading…, from a slow script: it's drawn
+#               at once.)
 #   on_closing  closing, but still there, data and all: save here.
 #   on_closed   gone.
 # The closing pair runs for every way it closes: its close button,
@@ -413,7 +415,7 @@ class DesktopWindow < Gloo::Core::Obj
         '{on_closed} (script) — run once the window is gone.'
       ],
       :messages => [
-        'open — Open the window: on_open runs, it appears, then on_shown runs. If it is open, it comes to the front instead.',
+        'open — Open the window: on_open runs, it appears (at once, even if the script goes on to something slow), then on_shown runs. If it is open, it comes to the front instead.',
         'close — Close the window, as its close button does: on_closing, then on_closed. Nothing if it is closed.',
         'open? — Is the window open? It is true or false.'
       ],

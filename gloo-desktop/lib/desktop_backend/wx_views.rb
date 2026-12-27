@@ -174,14 +174,23 @@ module DesktopBackend
     end
 
     #
+    # Do one-line fields and pickers fill the panel across? In a
+    # vertical panel, and in a form's right column.
+    #
+    def fields_fill?
+      return @vertical || @form
+    end
+
+    #
     # Does a panel inside this one fill it across, so the inner panel's
     # own alignment has room to show? Yes if it's aligned away from the
     # start: across a vertical panel, its align isn't left; across a
-    # horizontal one, its valign isn't top. (A label aligned by its
+    # horizontal one, its valign isn't top. A form does too, so its
+    # fields widen with the window. (A label aligned by its
     # style fills across the same way.)
     #
     def fill_across?( settings )
-      return settings[ :align ] != 'left' if @vertical
+      return settings[ :align ] != 'left' || settings[ :layout ] == 'form' if @vertical
 
       return settings[ :valign ] != 'top'
     end
@@ -708,7 +717,7 @@ module DesktopBackend
       style |= ::Wx::TE_PROCESS_ENTER if settings[ :submits ]
       @wx = ::Wx::TextCtrl.new( panel.container, style: style )
       @wx.set_min_size( ::Wx::Size.new( MIN_WIDTH, multiline ? MIN_MULTILINE_HEIGHT : -1 ) )
-      panel.add_item( @wx, settings, expand: panel.vertical?, one_line: !multiline )
+      panel.add_item( @wx, settings, expand: panel.fields_fill?, one_line: !multiline )
       update( settings, relayout: false )
       watch( settings[ :submits ] )
     end
@@ -1327,13 +1336,15 @@ module DesktopBackend
     end
 
     #
-    # Show the window, at its position or centred. The owner hears it's shown once it's on
-    # screen: after wx has drawn it.
+    # Show the window, at its position or centred, and draw it now: the
+    # script that opened it may go on to something slow. The owner hears
+    # it's shown once that script has finished.
     #
     def show
       relayout
       @position ? @frame.move( @position ) : @frame.centre
       @frame.show
+      @backend.draw_now( @frame )
       @backend.window_activated( self )
       ::Wx.get_app.call_after { @backend.run_gloo { @owner.view_shown } if open? }
     end
