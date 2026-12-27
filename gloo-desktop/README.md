@@ -212,6 +212,18 @@ details [panel] :
 ```
 
 ---
+## Starting an App without a Terminal
+
+On a Mac, a gloo-desktop app can have a small Mac app that starts it from Spotlight, the Dock or Finder. It's a folder named `{Name}.app`, holding:
+
+- `Contents/Info.plist` — its name, its icon (`CFBundleIconFile`) and what to run (`CFBundleExecutable`)
+- `Contents/MacOS/launch` — a shell script that runs `gloo --app {folder}`
+- `Contents/MacOS/{Name}` — a link to Ruby, which the script runs gloo with. macOS then shows the app's name in the menu bar, not "ruby". (Link to Ruby, don't copy it: a copy can't find its libraries.)
+
+The script gets none of your shell's settings, so it uses full paths (to Ruby and to `gloo`), sets `LANG=en_US.UTF-8` so files are read as UTF-8, and sends its output to a log file. With no terminal, there's no debugging prompt.
+
+It uses the Ruby and gems on the computer, so it isn't an app to give to someone else, and it's made again when Ruby changes version.
+
 ## Documents
 
 A `[document]` is for something an app opens several of: books, quotes, contacts. Declare it once; each `open` makes its own copy, with its own data and window.
