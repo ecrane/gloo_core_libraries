@@ -21,7 +21,6 @@ How to build a library and work on one (layout, gemspec, entry point, object typ
 | `gloo-test` | The test runner (`gloo --test`): `test`, and the verbs `assert`, `refute` |
 | `gloo-web` | Web server and pages: `server`, `page`, `partial`, `element`, `form`, `field` |
 | `gloo-yaml` | YAML files: `yaml` |
-| `gloo-beep` | Old test library, to be removed (Backlog story `🗣️ Retire gloo-beep`) |
 
 ## Running Tests
 
