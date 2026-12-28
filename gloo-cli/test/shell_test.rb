@@ -47,6 +47,14 @@ class ShellTest < BaseEngineTest
     end
   end
 
+  #
+  # Gloo warns about a command given to an app that doesn't take one; a
+  # shell is the kind that does (see Gloo::App::RunningApp).
+  #
+  def test_a_shell_takes_a_command
+    assert Gloo::App::RunningApp.new( create_shell, @engine ).takes_command?
+  end
+
   def test_with_command_not_created_outside_app_mode
     sh = create_shell
     sh.get_runner
