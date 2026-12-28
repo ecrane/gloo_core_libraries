@@ -1,2 +1,8 @@
-1.0 - unreleased
- - Initial release: the [desktop] app object and its loop.
+1.0 - 2026.12.27
+ - Initial release: native desktop apps in gloo, with wxRuby3. Needs gloo 7.9 and Ruby 4.
+ - The desktop app object, windows that open where they were left, and menus with shortcuts.
+ - Panels, labels, buttons, images, links and text styles.
+ - Inputs: field, checkbox, choice, date picker, and a picker for long lists.
+ - A table view with sorting and search.
+ - Documents: open several at once, with saving, required fields, checks and revert.
+ - A debugging prompt in the terminal while the app runs.
