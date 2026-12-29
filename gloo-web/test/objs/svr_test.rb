@@ -11,6 +11,11 @@ class SvrTest < BaseEngineTest
     assert_equal 'svr', Objs::Svr.short_typename
   end
 
+  # An app can use only one of cli, web and desktop.
+  def test_presenter
+    assert WebInit.presenter?
+  end
+
   def test_doc_data
     data = Objs::Svr.doc_data
     assert_equal Objs::Svr.typename, data[ :name ]

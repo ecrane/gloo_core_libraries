@@ -47,6 +47,11 @@ class ShellTest < BaseEngineTest
     end
   end
 
+  # An app can use only one of cli, web and desktop.
+  def test_presenter
+    assert CliInit.presenter?
+  end
+
   #
   # Gloo warns about a command given to an app that doesn't take one; a
   # shell is the kind that does (see Gloo::App::RunningApp).
